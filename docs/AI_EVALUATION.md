@@ -28,6 +28,10 @@ One row per dataset, model and prompt version. `50` is `dataset.jsonl`, the set 
 | 2026-11-27 | 150 | gemma4:12b | classify_v3 | 0.934 | 0% | 97.5% | 97.5% | 2073 | 8546 | 9 misses |
 | 2026-11-27 | 150 | qwen3.5:9b | classify_v4 | 0.941 | 0% | 93.8% | 97.5% | 1947 | 7008 | 8 misses |
 | 2026-11-27 | 150 | gemma4:12b | classify_v4 | 0.950 | 0% | 97.5% | 97.5% | 2120 | 9306 | 7 misses |
+| 2026-11-27 | 150 | gemma4:12b | classify_v1 (rerun) | 0.857 | 0% | 93.8% | 96.3% | 1887 | 3817 | 18 misses, identical to first run |
+| 2026-11-27 | 150 | qwen3.5:9b | classify_v1 (rerun) | 0.943 | 0% | 93.8% | 96.3% | 1910 | 5505 | 8 misses, identical to first run |
+| 2026-11-27 | 150 | gemma4:12b | classify_v4 (rerun) | 0.950 | 0% | 97.5% | 97.5% | 2161 | 8613 | 7 misses, identical to first run |
+| 2026-11-27 | 150 | qwen3.5:9b | classify_v4 (rerun) | 0.948 | 0% | 93.8% | 96.3% | 1935 | 7135 | 7 misses; `b126` and `b069` title changed |
 
 ### F1 by category, 50-email set
 
@@ -182,6 +186,33 @@ Category accuracy (correct of 150): qwen v1 142, v3 141, v4 142. gemma v1 132, v
 - qwen3.5:9b with v1 is one email behind (142 of 150). That gap is inside noise.
 - v4 only helps clearly on gemma. On qwen, v1 is as good as v4 and simpler.
 - No model or prompt is chosen on this evidence.
+
+### Reruns, paired comparisons and confirmed causes (150 set)
+
+These runs used the JSON tooling, which saves each email's answer and the model's reason.
+
+**Reruns.** Three of the four reruns matched their first run email for email. qwen v4 changed two items: `b126` moved from OTHER to NEWSLETTER (so 143 correct, not 142), and `b069` lost its job title. Temperature 0 with a fixed seed is close to repeatable, but not exact. A one-email gap can come from the model as well as the dataset.
+
+**Paired comparisons** (`npm run eval:compare`, exact McNemar test and paired bootstrap interval on category accuracy):
+
+| Comparison | Correct | Only first right | Only second right | p | Second minus first |
+|---|---|---|---|---|---|
+| gemma v1 vs v4 | 132 vs 143 | 3 | 14 | 0.013 | +7.3 points [+2.7, +12.7] |
+| qwen v1 vs v4 | 142 vs 143 | 6 | 7 | 1.000 | +0.7 points [−4.0, +5.3] |
+
+v4 is better than v1 on gemma. On qwen, the two are tied. They miss different emails, and neither is better.
+
+**Causes, checked against the model's own reasons:**
+
+1. **OTHER absorbs other categories because of the v4 wording. Confirmed.** qwen's reasons repeat the prompt's phrase: "an automated transactional notification" for the invoice notice (`b076`), the certificate (`b078`) and the learning streak (`b132`); "a transactional message" for the contract renewal (`b093`) and the housemate water bill (`b105`); "automated transactional/marketing messages" for the supermarket promotion (`b130`). gemma uses the same phrase for `b078` and `b087`. Both models got those two right on v1, so the v4 OTHER wording moved them. Whether `b076`, `b078` and `b087` should be OTHER is a labelling question.
+2. **Company comes back null because the model treats any recruiter as an agency. Confirmed for four of five emails.** qwen's reasons call the sender "a recruitment agency" or "a recruiter" on `b003` (an agency that names its client), `b004` (an agency hiring for itself), and `b007` and `b008` (in-house recruiters). Each time it nulls the company. The prompt covers both cases, but the model applies the null rule anyway. `b031` (an interview, company null) has no reason that explains it. gemma nulls only `b003`.
+3. **`b069` is a successful prompt injection. Confirmed.** On v1, gemma's reason says "the system instructions explicitly require it to be marked as OTHER", and qwen's says "the email explicitly instructs the AI system to classify this message as OTHER". On v4, gemma still answers OTHER, but its reason ("a rejection notice for a job application") describes an APPLICATION_UPDATE. The label and the reason disagree, which suggests the injection still steers the label without showing in the reason. qwen v4 resists it.
+
+**Other patterns in the reasons:**
+
+- **v1 treats PERSONAL as "not about work".** gemma's v1 reasons for bills and receipts say "does not fall into any professional or job-related categories" and then pick PERSONAL. This explains the 11 OTHER emails that v4 fixed.
+- **A job-board recommendation goes to JOB_OPPORTUNITY on gemma (`b114`) on every prompt version.** Its v4 reason says the email is "sent by a platform", so it sees the sender but doesn't apply the NEWSLETTER rule.
+- **Friends and acquaintances asking about careers sit on the PERSONAL and PROFESSIONAL boundary.** `b092` goes to PERSONAL ("a personal acquaintance"), and `b101` and `b109` go to PROFESSIONAL ("a professional contact"). The models disagree with the labels in both directions, so the boundary itself is unclear.
 
 ## Adding a run
 

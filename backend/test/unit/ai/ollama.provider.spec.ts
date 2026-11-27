@@ -13,6 +13,7 @@ const settings: Record<string, unknown> = {
   OLLAMA_MODEL: 'test-model',
   OLLAMA_TIMEOUT_MS: 5000,
   CLASSIFICATION_REVIEW_THRESHOLD: 0.7,
+  CLASSIFY_PROMPT_VERSION: 'classify_v1',
 };
 
 const config = {
@@ -76,6 +77,33 @@ describe('OllamaProvider', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('the prompt version', () => {
+    afterEach(() => {
+      settings.CLASSIFY_PROMPT_VERSION = 'classify_v1';
+    });
+
+    it('loads the prompt file named in the config and reports its version', async () => {
+      settings.CLASSIFY_PROMPT_VERSION = 'classify_v2';
+      const other = new OllamaProvider(config);
+      await other.onModuleInit();
+      fetchSpy.mockResolvedValueOnce(goodReply());
+
+      const result = await other.classifyEmail(email);
+
+      expect(result.promptVersion).toBe('classify_v2');
+      expect(sentBody().messages[0].content).toContain(
+        'Step 1: choose the category',
+      );
+    });
+
+    it('fails at startup when the prompt file does not exist', async () => {
+      settings.CLASSIFY_PROMPT_VERSION = 'classify_v999';
+      const other = new OllamaProvider(config);
+
+      await expect(other.onModuleInit()).rejects.toThrow();
+    });
   });
 
   describe('a good reply', () => {

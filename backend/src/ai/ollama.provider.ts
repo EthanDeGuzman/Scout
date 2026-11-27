@@ -16,7 +16,6 @@ import { CLASSIFICATION_JSON_SCHEMA } from './classification.schema';
 import { ClassificationResultDto } from './dto/classification-result.dto';
 import { groundExtraction } from './extraction-grounding';
 
-export const CLASSIFY_PROMPT_VERSION = 'classify_v1';
 const MAX_BODY_CHARS = 8000;
 const MAX_ATTEMPTS = 2; // the first try, plus one retry
 
@@ -24,15 +23,19 @@ const MAX_ATTEMPTS = 2; // the first try, plus one retry
 export class OllamaProvider implements AIProvider, OnModuleInit {
   private readonly logger = new Logger(OllamaProvider.name);
   private systemPrompt = '';
+  private promptVersion = '';
 
   constructor(
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
-  /** Runs once when the app starts: read the prompt file into memory. */
+  /** Runs once when the app starts: read the configured prompt file into memory. */
   async onModuleInit(): Promise<void> {
+    this.promptVersion = this.config.get('CLASSIFY_PROMPT_VERSION', {
+      infer: true,
+    });
     this.systemPrompt = await readFile(
-      join(__dirname, 'prompts', `${CLASSIFY_PROMPT_VERSION}.md`),
+      join(__dirname, 'prompts', `${this.promptVersion}.md`),
       'utf8',
     );
   }
@@ -56,7 +59,7 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
           extracted: groundExtraction(parsed.extracted, input),
           needsReview: parsed.confidence < threshold,
           modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
-          promptVersion: CLASSIFY_PROMPT_VERSION,
+          promptVersion: this.promptVersion,
           durationMs: Date.now() - startedAt,
         };
       }

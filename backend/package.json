@@ -23,7 +23,8 @@
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
     "db:seed": "ts-node src/database/seed.ts",
-    "eval": "ts-node eval/run-eval.ts"
+    "eval": "ts-node eval/run-eval.ts",
+    "eval:compare": "ts-node eval/compare.ts"
   },
   "dependencies": {
     "@azure/msal-node": "^7.2.2",

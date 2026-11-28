@@ -13,6 +13,7 @@ const settings: Record<string, unknown> = {
   OLLAMA_MODEL: 'test-model',
   OLLAMA_TIMEOUT_MS: 5000,
   CLASSIFICATION_REVIEW_THRESHOLD: 0.7,
+  CLASSIFY_PROMPT_VERSION: 'classify_v1',
 };
 
 const config = {
@@ -78,6 +79,33 @@ describe('OllamaProvider', () => {
     jest.restoreAllMocks();
   });
 
+  describe('the prompt version', () => {
+    afterEach(() => {
+      settings.CLASSIFY_PROMPT_VERSION = 'classify_v1';
+    });
+
+    it('loads the prompt file named in the config and reports its version', async () => {
+      settings.CLASSIFY_PROMPT_VERSION = 'classify_v2';
+      const other = new OllamaProvider(config);
+      await other.onModuleInit();
+      fetchSpy.mockResolvedValueOnce(goodReply());
+
+      const result = await other.classifyEmail(email);
+
+      expect(result.promptVersion).toBe('classify_v2');
+      expect(sentBody().messages[0].content).toContain(
+        'Step 1: choose the category',
+      );
+    });
+
+    it('fails at startup when the prompt file does not exist', async () => {
+      settings.CLASSIFY_PROMPT_VERSION = 'classify_v999';
+      const other = new OllamaProvider(config);
+
+      await expect(other.onModuleInit()).rejects.toThrow();
+    });
+  });
+
   describe('a good reply', () => {
     it('returns the classification with our own fields added', async () => {
       fetchSpy.mockResolvedValueOnce(goodReply());
@@ -107,6 +135,35 @@ describe('OllamaProvider', () => {
       expect(result.extracted.company).toBeNull();
       expect(result.extracted.location).toBe('Dublin');
     });
+
+    it.each(['JOB_OPPORTUNITY', 'INTERVIEW', 'APPLICATION_UPDATE'])(
+      'keeps job details for %s',
+      async (category) => {
+        fetchSpy.mockResolvedValueOnce(goodReply({ category }));
+
+        const result = await provider.classifyEmail(email);
+
+        expect(result.extracted).toEqual(goodOutput.extracted);
+      },
+    );
+
+    it.each(['PROFESSIONAL', 'PERSONAL', 'NEWSLETTER', 'OTHER'])(
+      'drops job details for %s, even when they are in the email',
+      async (category) => {
+        fetchSpy.mockResolvedValueOnce(goodReply({ category }));
+
+        const result = await provider.classifyEmail(email);
+
+        expect(result.category).toBe(category);
+        expect(result.extracted).toEqual({
+          company: null,
+          jobTitle: null,
+          location: null,
+          salary: null,
+          recruiterName: null,
+        });
+      },
+    );
 
     it.each([
       [0.5, true],

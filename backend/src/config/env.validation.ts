@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsString,
   IsUrl,
+  Matches,
   Max,
   Min,
   ValidateIf,
@@ -53,6 +54,11 @@ export class EnvironmentVariables {
   @Min(0)
   @Max(1)
   CLASSIFICATION_REVIEW_THRESHOLD!: number;
+
+  /** Names a file in src/ai/prompts/. The pattern also blocks path tricks. */
+  @IsString()
+  @Matches(/^classify_v\d+$/)
+  CLASSIFY_PROMPT_VERSION: string = 'classify_v5';
 
   @ValidateIf((o: EnvironmentVariables) => o.AUTH_MODE === AuthMode.MICROSOFT)
   @IsString()

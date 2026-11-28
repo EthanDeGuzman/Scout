@@ -20,8 +20,8 @@ const validEnv = {
 };
 
 describe('CLASSIFY_PROMPT_VERSION', () => {
-  it('defaults to classify_v4 when it is not set', () => {
-    expect(validate(validEnv).CLASSIFY_PROMPT_VERSION).toBe('classify_v4');
+  it('defaults to classify_v5 when it is not set', () => {
+    expect(validate(validEnv).CLASSIFY_PROMPT_VERSION).toBe('classify_v5');
   });
 
   it('accepts a version name', () => {

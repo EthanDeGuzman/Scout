@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies. This document describes how it is built and why.
 
-> Status: the foundation, emails and classification are built. Sections on sync, auth, drafts, jobs and the frontend describe the planned design.
+> Status: the foundation, emails, classification and its evaluation are built. Sections on sync, auth, drafts, jobs and the frontend describe the planned design.
 
 ## 1. Overview
 
@@ -33,7 +33,7 @@ Everything runs on one machine. Sync and classification run inside the API proce
 | Validation | `class-validator` DTOs with a global `ValidationPipe` |
 | API docs | `@nestjs/swagger` at `/api/docs` |
 | Auth | Microsoft OAuth (auth code + PKCE) via `@azure/msal-node`; session cookie stored in PostgreSQL |
-| AI | Ollama with a 7-14B instruct model, called with plain `fetch` |
+| AI | Ollama running `gemma4:12b` (chosen by evaluation), called with plain `fetch` |
 | Frontend | React, Vite, React Router, plain CSS |
 | Tests | Jest, `@nestjs/testing`, Supertest |
 
@@ -129,14 +129,15 @@ export interface AIProvider {
 
 ### Prompts
 
-Prompts are versioned files in `backend/src/ai/prompts/` (`classify_v1.md`, `reply_v1.md`), copied into `dist` by `nest-cli.json` and loaded at startup. The version string is stored with every result. A prompt that has results recorded against it is never edited; copy it to `_v2` instead.
+Prompts are versioned files in `backend/src/ai/prompts/` (`classify_v1.md` to `classify_v5.md`), copied into `dist` by `nest-cli.json`. `CLASSIFY_PROMPT_VERSION` picks the classification prompt at startup (default `classify_v5`), and env validation only accepts names of the form `classify_vN`. The same string is stored with every result, so each stored classification traces back to the file that produced it. A prompt with recorded results is never edited; the next change goes in a new version.
 
 ### Validation of model output
 
 1. `JSON.parse` the reply.
 2. Validate against `ClassificationResultDto`, which requires every field including `extracted`. Retry once on failure, then fail with `AiInvalidOutputException`.
 3. Null any extracted value that does not appear in the email text.
-4. Set `needs_review` when confidence is below `CLASSIFICATION_REVIEW_THRESHOLD`.
+4. Clear all extracted fields unless the category is `JOB_OPPORTUNITY`, `INTERVIEW` or `APPLICATION_UPDATE`.
+5. Set `needs_review` when confidence is below `CLASSIFICATION_REVIEW_THRESHOLD`.
 
 ### Prompt injection
 
@@ -146,11 +147,17 @@ Email content is untrusted.
 - The model has no tools and cannot call the API, read tokens or send anything.
 - Output must pass validation. Free text is never executed or used to build SQL.
 - Outlook drafts are created only on a user click. Nothing is ever sent.
-- The evaluation dataset includes injection attempts.
+- Every evaluation dataset includes injection attempts, tagged so their accuracy is reported on its own.
 
 ### Evaluation
 
-`backend/eval/dataset.jsonl` holds hand-written labelled emails (no real data). `npm run eval` runs them through the provider and reports precision, recall and F1 per category, invalid-output rate, extraction accuracy, and response times. Results per model and prompt version go in `docs/AI_EVALUATION.md`. It calls real Ollama, so it runs locally, not in CI.
+`backend/eval/` holds three labelled datasets of fake emails (tuning, comparison and a locked test set) and the tooling around them:
+
+- `run-eval.ts` (`npm run eval`) sends the dataset named in `EVAL_DATASET` through the real provider. It prints the scores and writes every answer, with the model's reason, to a JSON file outside the repo (`EVAL_RESULTS_DIR`, default `~/.scout/eval-results`).
+- `score.ts` turns saved answers into scores, so a run can be rescored without calling the model.
+- `compare.ts` (`npm run eval:compare`) pairs two saved runs email by email and tests whether the difference is chance.
+
+The eval calls real Ollama, so it runs locally, not in CI. Datasets, metrics and results are in `docs/AI_EVALUATION.md`, and the model choice is in `docs/decisions/0006-model-choice.md`.
 
 ## 8. Sync and background work
 
@@ -194,9 +201,11 @@ scout/
 |-- docker/init-test-db.sql
 |-- docs/
 |   |-- ARCHITECTURE.md
+|   |-- AI_EVALUATION.md      eval results
+|   |-- LABELLING_GUIDE.md    rules for labelling eval emails
 |   |-- decisions/            short decision records
 |-- backend/
-|   |-- eval/                 labelled dataset and eval runner
+|   |-- eval/                 labelled datasets, eval runner, scoring and run comparison
 |   |-- test/
 |   |   |-- unit/             unit tests, mirroring src/ (e.g. test/unit/modules/emails/emails.service.spec.ts)
 |   |   |-- *.e2e-spec.ts     end-to-end API tests (run one at a time: they share one database)

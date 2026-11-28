@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API and AI classification. The classification evaluation, job tracker, reply drafting, Outlook sync and frontend are still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation. The job tracker, reply drafting, Outlook sync and frontend are still to come (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -21,7 +21,7 @@ Everything runs on your own machine: no paid services, and your email never goes
 |---|---|
 | Backend | NestJS 11, TypeScript |
 | Database | PostgreSQL 17 (Docker), hand-written SQL via TypeORM `query()`, raw-SQL migrations |
-| AI | Ollama running a local 7-14B instruct model |
+| AI | Ollama running `gemma4:12b` locally, chosen by evaluation |
 | Auth | Microsoft OAuth (auth code + PKCE) with MSAL; sessions stored in PostgreSQL |
 | Frontend | React, Vite, React Router |
 | API docs | Swagger UI |
@@ -40,7 +40,7 @@ A modular monolith: feature modules (`emails`, `classification`, `drafts`, `jobs
 
 - **No ORM entities.** Every query is explicit, parameterised SQL.
 - **AI behind an interface**, so tests run against a fake provider without Ollama.
-- **Versioned prompts and an evaluation script** to compare models and prompts using measured accuracy.
+- **Versioned prompts and an evaluation suite.** Separate tuning, comparison and locked test sets, with paired significance tests, chose the model and prompt. Results: [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md).
 - **Untrusted email content:** prompt-injection defences, validated model output, and no tools given to the model.
 
 Full details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -51,7 +51,7 @@ Full details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - Node.js 22 (`.nvmrc` is included; use `nvm use` or `fnm use`)
 - Docker Desktop
-- [Ollama](https://ollama.com) with a model pulled, for example `ollama pull qwen3.5:9b`. Set `OLLAMA_MODEL` in `backend/.env` to the same name.
+- [Ollama](https://ollama.com) with a model pulled, for example `ollama pull gemma4:12b` (the model the evaluation chose, see [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md)). Set `OLLAMA_MODEL` in `backend/.env` to the same name.
 
 ### Run it
 
@@ -125,7 +125,8 @@ Run from `backend/`:
 | `npm run migration:create -- src/database/migrations/<Name>` | Create a migration |
 | `npm run migration:run` / `migration:revert` | Apply / undo migrations |
 | `npm run db:seed` | Load the demo user and 20 fake emails; 4 are left unclassified |
-| `npm run eval` | Score the AI against the labelled dataset (needs `eval/run-eval.ts`, Milestone 3) |
+| `npm run eval` | Score the classifier on a labelled dataset (`EVAL_DATASET`, default `dataset.jsonl`). Needs Ollama |
+| `npm run eval:compare -- <runA> <runB>` | Compare two saved eval runs with a paired significance test |
 
 ### Running the tests
 
@@ -162,7 +163,7 @@ scout/
 
 Scout can connect to a real mailbox, so:
 
-- Real email content is never committed. Seed data and the evaluation set are hand-written.
+- Real email content is never committed. Seed data and the evaluation sets are fake: synthetic, or written by hand.
 - `.env` is gitignored; only `.env.example` is committed.
 - Only the Inbox is synced, and only the last 30 days by default.
 - Email bodies and tokens are never logged. Tokens are stored encrypted (AES-256-GCM).
@@ -172,7 +173,7 @@ Scout can connect to a real mailbox, so:
 
 - [x] Backend foundation: config, database, migrations, error handling, health check, CI
 - [x] Emails in the database (demo mode)
-- [ ] AI classification and evaluation (classification done, evaluation to do)
+- [x] AI classification and evaluation
 - [ ] Job tracker and dashboard
 - [ ] Career profile and reply drafting
 - [ ] Outlook connection and sync

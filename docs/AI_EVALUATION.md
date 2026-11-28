@@ -214,6 +214,20 @@ v4 is better than v1 on gemma. On qwen, the two are tied. They miss different em
 - **A job-board recommendation goes to JOB_OPPORTUNITY on gemma (`b114`) on every prompt version.** Its v4 reason says the email is "sent by a platform", so it sees the sender but doesn't apply the NEWSLETTER rule.
 - **Friends and acquaintances asking about careers sit on the PERSONAL and PROFESSIONAL boundary.** `b092` goes to PERSONAL ("a personal acquaintance"), and `b101` and `b109` go to PROFESSIONAL ("a professional contact"). The models disagree with the labels in both directions, so the boundary itself is unclear.
 
+### Label review against the labelling guide
+
+`docs/LABELLING_GUIDE.md` sets the rules for the boundary cases above:
+- automated course, workshop and client-payment mail is PROFESSIONAL;
+- a friend's email is PERSONAL whatever its topic, and a former colleague's is PROFESSIONAL;
+- surveys and feedback requests are NEWSLETTER;
+- misdirected mail from a stranger is OTHER.
+
+All 200 labels in the 50 and 150 sets were checked against the guide by reading the emails, not by looking at model answers. **No labels changed**, so the scores above stand as they are.
+
+Cases where the email gives thin evidence:
+- `b092` (career advice) is PROFESSIONAL because the sender is a former teammate. Only the sender's address (`oldteam.example`) and "it's been a while" say so.
+- `b068` (rejection, CV kept on file) has the job title "Software Engineering Intern", which the email names only for future openings.
+
 ## Adding a run
 
 1. Set `CLASSIFY_PROMPT_VERSION` (prompt file name without `.md`) and `EVAL_DATASET` (file in `backend/eval/`) in `backend/.env`, or put them in front of the command.

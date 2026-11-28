@@ -22,6 +22,8 @@ One row per dataset, model and prompt version. `50` is `dataset.jsonl`, the set 
 | 2026-11-27 | 50 | gemma4:12b | classify_v3 | 0.950 | 0% | 100.0% | 96.4% | 2217 | 8580 | e028, e047 |
 | 2026-11-27 | 50 | qwen3.5:9b | classify_v4 | 0.979 | 0% | 96.4% | 96.4% | 1899 | 6551 | e039 |
 | 2026-11-27 | 50 | gemma4:12b | classify_v4 | 0.974 | 0% | 100.0% | 96.4% | 2262 | 9661 | e047 |
+| 2026-11-28 | 50 | qwen3.5:9b | classify_v5 | 0.979 | 0% | 100.0% | 96.4% | 1985 | 8943 | e048 |
+| 2026-11-28 | 50 | gemma4:12b | classify_v5 | 0.954 | 0% | 100.0% | 96.4% | 2314 | 9661 | e047, e048 |
 | 2026-11-27 | 150 | qwen3.5:9b | classify_v1 | 0.943 | 0% | 93.8% | 96.3% | 1875 | 6590 | 8 misses |
 | 2026-11-27 | 150 | gemma4:12b | classify_v1 | 0.857 | 0% | 93.8% | 96.3% | 1950 | 7047 | 18 misses |
 | 2026-11-27 | 150 | qwen3.5:9b | classify_v3 | 0.934 | 0% | 92.5% | 97.5% | 1889 | 6401 | 9 misses |
@@ -32,30 +34,32 @@ One row per dataset, model and prompt version. `50` is `dataset.jsonl`, the set 
 | 2026-11-27 | 150 | qwen3.5:9b | classify_v1 (rerun) | 0.943 | 0% | 93.8% | 96.3% | 1910 | 5505 | 8 misses, identical to first run |
 | 2026-11-27 | 150 | gemma4:12b | classify_v4 (rerun) | 0.950 | 0% | 97.5% | 97.5% | 2161 | 8613 | 7 misses, identical to first run |
 | 2026-11-27 | 150 | qwen3.5:9b | classify_v4 (rerun) | 0.948 | 0% | 93.8% | 96.3% | 1935 | 7135 | 7 misses; `b126` and `b069` title changed |
+| 2026-11-28 | 150 | qwen3.5:9b | classify_v5 | 0.926 | 0% | 100.0% | 97.5% | 1919 | 6810 | 10 misses |
+| 2026-11-28 | 150 | gemma4:12b | classify_v5 | 0.955 | 0% | 98.8% | 97.5% | 2099 | 9789 | 6 misses |
 
 ### F1 by category, 50-email set
 
-| Category | qwen v1 | gemma v1 | qwen v2 | gemma v2 | qwen v3 | gemma v3 | qwen v4 | gemma v4 |
-|---|---|---|---|---|---|---|---|---|
-| JOB_OPPORTUNITY | 1.00 | 1.00 | 0.95 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| INTERVIEW | 0.93 | 0.93 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| APPLICATION_UPDATE | 1.00 | 1.00 | 0.93 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| PROFESSIONAL | 1.00 | 1.00 | 0.91 | 0.91 | 0.91 | 0.91 | 1.00 | 1.00 |
-| PERSONAL | 0.80 | 0.80 | 1.00 | 0.83 | 1.00 | 0.83 | 1.00 | 0.91 |
-| NEWSLETTER | 1.00 | 1.00 | 0.82 | 0.93 | 1.00 | 1.00 | 0.93 | 1.00 |
-| OTHER | 0.91 | 0.91 | 0.86 | 0.83 | 0.92 | 0.91 | 0.92 | 0.91 |
+| Category | qwen v1 | gemma v1 | qwen v2 | gemma v2 | qwen v3 | gemma v3 | qwen v4 | gemma v4 | qwen v5 | gemma v5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| JOB_OPPORTUNITY | 1.00 | 1.00 | 0.95 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| INTERVIEW | 0.93 | 0.93 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| APPLICATION_UPDATE | 1.00 | 1.00 | 0.93 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| PROFESSIONAL | 1.00 | 1.00 | 0.91 | 0.91 | 0.91 | 0.91 | 1.00 | 1.00 | 1.00 | 1.00 |
+| PERSONAL | 0.80 | 0.80 | 1.00 | 0.83 | 1.00 | 0.83 | 1.00 | 0.91 | 1.00 | 0.91 |
+| NEWSLETTER | 1.00 | 1.00 | 0.82 | 0.93 | 1.00 | 1.00 | 0.93 | 1.00 | 0.93 | 0.93 |
+| OTHER | 0.91 | 0.91 | 0.86 | 0.83 | 0.92 | 0.91 | 0.92 | 0.91 | 0.92 | 0.83 |
 
 ### F1 by category, 150-email set
 
-| Category | qwen v1 | gemma v1 | qwen v3 | gemma v3 | qwen v4 | gemma v4 |
-|---|---|---|---|---|---|---|
-| JOB_OPPORTUNITY | 1.00 | 0.96 | 1.00 | 0.98 | 1.00 | 0.98 |
-| INTERVIEW | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
-| APPLICATION_UPDATE | 0.96 | 0.98 | 0.98 | 0.98 | 1.00 | 0.98 |
-| PROFESSIONAL | 0.90 | 0.93 | 0.82 | 0.83 | 0.89 | 0.89 |
-| PERSONAL | 0.91 | 0.71 | 0.94 | 0.92 | 0.94 | 0.94 |
-| NEWSLETTER | 0.97 | 0.92 | 0.95 | 0.95 | 0.92 | 0.95 |
-| OTHER | 0.89 | 0.50 | 0.84 | 0.88 | 0.84 | 0.90 |
+| Category | qwen v1 | gemma v1 | qwen v3 | gemma v3 | qwen v4 | gemma v4 | qwen v5 | gemma v5 |
+|---|---|---|---|---|---|---|---|---|
+| JOB_OPPORTUNITY | 1.00 | 0.96 | 1.00 | 0.98 | 1.00 | 0.98 | 1.00 | 0.98 |
+| INTERVIEW | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| APPLICATION_UPDATE | 0.96 | 0.98 | 0.98 | 0.98 | 1.00 | 0.98 | 1.00 | 1.00 |
+| PROFESSIONAL | 0.90 | 0.93 | 0.82 | 0.83 | 0.89 | 0.89 | 0.86 | 0.95 |
+| PERSONAL | 0.91 | 0.71 | 0.94 | 0.92 | 0.94 | 0.94 | 0.92 | 0.95 |
+| NEWSLETTER | 0.97 | 0.92 | 0.95 | 0.95 | 0.92 | 0.95 | 0.89 | 0.89 |
+| OTHER | 0.89 | 0.50 | 0.84 | 0.88 | 0.84 | 0.90 | 0.82 | 0.92 |
 
 ## Run log
 
@@ -213,6 +217,42 @@ v4 is better than v1 on gemma. On qwen, the two are tied. They miss different em
 - **v1 treats PERSONAL as "not about work".** gemma's v1 reasons for bills and receipts say "does not fall into any professional or job-related categories" and then pick PERSONAL. This explains the 11 OTHER emails that v4 fixed.
 - **A job-board recommendation goes to JOB_OPPORTUNITY on gemma (`b114`) on every prompt version.** Its v4 reason says the email is "sent by a platform", so it sees the sender but doesn't apply the NEWSLETTER rule.
 - **Friends and acquaintances asking about careers sit on the PERSONAL and PROFESSIONAL boundary.** `b092` goes to PERSONAL ("a personal acquaintance"), and `b101` and `b109` go to PROFESSIONAL ("a professional contact"). The models disagree with the labels in both directions, so the boundary itself is unclear.
+
+### classify_v5 (v4 with the labelling guide's definitions and fixes for the confirmed causes)
+
+Changes from v4:
+- OTHER drops "automated transactional messages" and now means personal admin from a service the user uses. A new line says being automated doesn't make an email OTHER.
+- Company rule: being a recruiter doesn't make the company null. In-house recruiters give their company, an agency that names its client gives the client, an agency hiring for itself gives the agency, and null applies only to an unnamed client.
+- Injection: notes addressed to an AI, an assistant or a system never decide any field, and the category must match the reason.
+- PERSONAL, PROFESSIONAL, NEWSLETTER, INTERVIEW and APPLICATION_UPDATE take the guide's definitions.
+
+These rules were written after reading the 150-set misses, so the 150 results flatter v5.
+
+**Paired comparisons on the 150 set** (category accuracy):
+
+| Comparison | Correct | Only first right | Only second right | p | Second minus first |
+|---|---|---|---|---|---|
+| qwen v4 vs v5 | 143 vs 140 | 4 | 1 | 0.375 | −2.0 points [−5.3, +0.7] |
+| qwen v1 vs v5 | 142 vs 140 | 8 | 6 | 0.791 | −1.3 points [−6.0, +3.3] |
+| gemma v4 vs v5 | 143 vs 144 | 3 | 4 | 1.000 | +0.7 points [−2.7, +4.0] |
+| gemma v1 vs v5 | 132 vs 144 | 4 | 16 | 0.012 | +8.0 points [+2.7, +14.0] |
+
+On the 50 set, v4 and v5 are tied on both models (p = 1.0).
+
+**What the targeted fixes did:**
+- **The company rule worked.** qwen company accuracy rose from 93.8% to 100% on the 150 set, and none of the 8 agency-tagged emails failed on either model. The five in-house and named-client emails that v4 nulled now come back right.
+- **The injection fix worked on gemma.** `b069` is APPLICATION_UPDATE on both models for the first time. Injection-tag accuracy is 5 of 6 on the 150 set.
+- **The certificate and workshop emails (`b078`, `b087`) returned to PROFESSIONAL on gemma, and `b078` on qwen.**
+
+**What the new wording broke, from the models' reasons:**
+- **Promotions and prize mail moved from NEWSLETTER to OTHER**, on both models and both sets: `e048`, `b120`, `b124`, `b126`, `b130` and `b132`. qwen's reason for `b120` reads "falls under the OTHER category for personal admin and marketing mail", and gemma calls `e048` "a promotional prize notification and a scam, which falls under the OTHER category". The new OTHER text names scams and "a service the user uses", and the models now match marketing from a shop or app the user uses, and prize spam, to those words.
+- **Colleagues moved to PERSONAL.** qwen calls `b085` "from a known colleague" and gemma calls `b080` "a former colleague asking for a personal favor". The phrase "someone the user knows personally" pulls in work contacts, even though the next sentence excludes them.
+- **The housemate bill (`b105`) is OTHER on qwen**, because the model calls it "personal admin", the phrase used in the OTHER definition.
+
+**Reading:**
+- On gemma, v5 is tied with v4 and better than v1 (p = 0.012). It has the best totals so far: 144 of 150 correct, company 98.8%, and the `b069` injection resisted.
+- On qwen, v5 fixes extraction but loses on category. No prompt version beats v1 on qwen.
+- Each round of category wording has fixed the emails it targeted and created new hooks elsewhere. The words in a category definition become the model's matching keys.
 
 ### Label review against the labelling guide
 

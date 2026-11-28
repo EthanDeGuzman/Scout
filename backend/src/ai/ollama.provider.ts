@@ -14,7 +14,7 @@ import {
 } from './ai-provider.interface';
 import { CLASSIFICATION_JSON_SCHEMA } from './classification.schema';
 import { ClassificationResultDto } from './dto/classification-result.dto';
-import { groundExtraction } from './extraction-grounding';
+import { groundExtraction, keepJobDetailsOnly } from './extraction-grounding';
 
 const MAX_BODY_CHARS = 8000;
 const MAX_ATTEMPTS = 2; // the first try, plus one retry
@@ -56,7 +56,10 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
           confidence: parsed.confidence,
           requiresAction: parsed.requiresAction,
           reason: parsed.reason,
-          extracted: groundExtraction(parsed.extracted, input),
+          extracted: keepJobDetailsOnly(
+            parsed.category,
+            groundExtraction(parsed.extracted, input),
+          ),
           needsReview: parsed.confidence < threshold,
           modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
           promptVersion: this.promptVersion,

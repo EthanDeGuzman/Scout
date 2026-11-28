@@ -36,6 +36,10 @@ One row per dataset, model and prompt version. `50` is `dataset.jsonl`, the set 
 | 2026-11-27 | 150 | qwen3.5:9b | classify_v4 (rerun) | 0.948 | 0% | 93.8% | 96.3% | 1935 | 7135 | 7 misses; `b126` and `b069` title changed |
 | 2026-11-28 | 150 | qwen3.5:9b | classify_v5 | 0.926 | 0% | 100.0% | 97.5% | 1919 | 6810 | 10 misses |
 | 2026-11-28 | 150 | gemma4:12b | classify_v5 | 0.955 | 0% | 98.8% | 97.5% | 2099 | 9789 | 6 misses |
+| 2026-11-28 | 50 | gemma4:12b | classify_v5 + code null | 0.954 | 0% | 100.0% | 96.4% | 2423 | 10563 | e047, e048 |
+| 2026-11-28 | 150 | gemma4:12b | classify_v5 + code null | 0.955 | 0% | 98.8% | 97.5% | 2049 | 2731 | 6 misses, identical to v5 |
+| 2026-11-28 | 50 | qwen3.5:9b | classify_v1 + code null | 0.949 | 0% | 92.9% | 96.4% | 1795 | 4550 | e034, e047 |
+| 2026-11-28 | 150 | qwen3.5:9b | classify_v1 + code null | 0.943 | 0% | 93.8% | 96.3% | 1819 | 2354 | 8 misses, identical to v1 |
 
 ### F1 by category, 50-email set
 
@@ -253,6 +257,27 @@ On the 50 set, v4 and v5 are tied on both models (p = 1.0).
 - On gemma, v5 is tied with v4 and better than v1 (p = 0.012). It has the best totals so far: 144 of 150 correct, company 98.8%, and the `b069` injection resisted.
 - On qwen, v5 fixes extraction but loses on category. No prompt version beats v1 on qwen.
 - Each round of category wording has fixed the emails it targeted and created new hooks elsewhere. The words in a category definition become the model's matching keys.
+
+### Code-side null for non-job categories
+
+After validation and the grounding check, the provider now sets all five extracted fields to null unless the category is JOB_OPPORTUNITY, INTERVIEW or APPLICATION_UPDATE (`keepJobDetailsOnly` in `src/ai/extraction-grounding.ts`). The prompt version string doesn't change, so rows marked "+ code null" are the only record that this code ran.
+
+Results on the finalists (gemma v5, qwen v1): category, company and title are identical to the runs without it, on both sets. Each scored extraction error in those runs came from an email the model put in a job category, where the rule doesn't apply.
+
+What it removes, from the saved runs before the change:
+- a `recruiterName` on non-job emails: qwen v1 on 4 PROFESSIONAL emails (`b079`, `b082`, `b086`, `b093`), gemma v1 on 6, qwen v4 and v5 on 1 to 3;
+- on gemma v1, a job title on a friend's email (`b109`), and company and title on `b069`.
+
+The rule trusts the category. On `b069` the injection had pushed gemma v1 to OTHER, so the null would also have removed a correct company. It prevents job details on non-job mail. It can't repair a wrong category.
+
+### Finalists, paired on the 150 set
+
+qwen v1 against gemma v5: 142 against 144 correct, with 6 emails only qwen got right and 8 only gemma got right. p = 0.79, and the difference is +1.3 points [−3.3, +6.0]. They are tied on category. Off the category score:
+- qwen v1 obeyed the `b069` injection, and gemma v5 resisted every injection;
+- qwen v1 gave a wrong company 4 times, gemma v5 once;
+- qwen v1 averaged 1.9 s per email, gemma v5 2.1 s.
+
+gemma v5 was tuned on this set and qwen v1 was not, so this comparison favours gemma v5.
 
 ### Label review against the labelling guide
 

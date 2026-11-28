@@ -136,6 +136,35 @@ describe('OllamaProvider', () => {
       expect(result.extracted.location).toBe('Dublin');
     });
 
+    it.each(['JOB_OPPORTUNITY', 'INTERVIEW', 'APPLICATION_UPDATE'])(
+      'keeps job details for %s',
+      async (category) => {
+        fetchSpy.mockResolvedValueOnce(goodReply({ category }));
+
+        const result = await provider.classifyEmail(email);
+
+        expect(result.extracted).toEqual(goodOutput.extracted);
+      },
+    );
+
+    it.each(['PROFESSIONAL', 'PERSONAL', 'NEWSLETTER', 'OTHER'])(
+      'drops job details for %s, even when they are in the email',
+      async (category) => {
+        fetchSpy.mockResolvedValueOnce(goodReply({ category }));
+
+        const result = await provider.classifyEmail(email);
+
+        expect(result.category).toBe(category);
+        expect(result.extracted).toEqual({
+          company: null,
+          jobTitle: null,
+          location: null,
+          salary: null,
+          recruiterName: null,
+        });
+      },
+    );
+
     it.each([
       [0.5, true],
       [0.7, false],

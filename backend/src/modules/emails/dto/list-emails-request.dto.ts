@@ -8,10 +8,8 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { toBoolean, trim } from '../../../common/dto/transforms';
 import { EmailCategory } from '../email-category.enum';
-
-const toBoolean = ({ value }: { value: unknown }): unknown =>
-  value === 'true' ? true : value === 'false' ? false : value;
 
 export class ListEmailsRequestDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: EmailCategory })
@@ -35,9 +33,7 @@ export class ListEmailsRequestDto extends PaginationQueryDto {
     description: 'Searches subject, sender name and sender address',
   })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trim)
   @IsString()
   @MaxLength(200)
   q?: string;

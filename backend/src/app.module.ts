@@ -8,6 +8,8 @@ import { HealthModule } from './modules/health/health.module';
 import { AuthGuard } from './common/guards/auth.guard';
 import { EmailsModule } from './modules/emails/emails.module';
 import { ClassificationModule } from './modules/classification/classification.module';
+import { JobsModule } from './modules/jobs/jobs.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { ClassificationModule } from './modules/classification/classification.mo
     HealthModule,
     EmailsModule,
     ClassificationModule,
+    JobsModule,
+    DashboardModule,
   ],
 
   providers: [

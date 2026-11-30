@@ -8,7 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
-import { GetEmailRequestDto } from './dto/get-email-request.dto';
+import { IdParamDto } from '../../common/dto/id-param.dto';
 import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { ListEmailsResponseDto } from './dto/list-emails-response.dto';
@@ -37,7 +37,7 @@ export class EmailsController {
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   getById(
     @CurrentUser() userId: string,
-    @Param() dto: GetEmailRequestDto,
+    @Param() dto: IdParamDto,
   ): Promise<GetEmailResponseDto> {
     return this.emails.getById(userId, dto.id);
   }

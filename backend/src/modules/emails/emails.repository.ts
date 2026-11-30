@@ -4,17 +4,7 @@ import { DataSource } from 'typeorm';
 import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { EmailListItemDto } from './dto/list-emails-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
-
-// The newest classification per email, or NULLs if it has none.
-const LATEST_CLASSIFICATION = `
-  LEFT JOIN LATERAL (
-    SELECT category, requires_action, needs_review, reason, extracted,
-           confidence::float8 AS confidence
-      FROM email_classifications
-     WHERE email_id = e.id
-     ORDER BY created_at DESC
-     LIMIT 1
-  ) c ON true`;
+import { LATEST_CLASSIFICATION } from '../../database/latest-classification';
 
 @Injectable()
 export class EmailsRepository {

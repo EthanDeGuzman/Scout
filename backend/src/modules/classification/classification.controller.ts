@@ -10,7 +10,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
-import { GetEmailRequestDto } from '../emails/dto/get-email-request.dto';
+import { IdParamDto } from '../../common/dto/id-param.dto';
 import { GetEmailResponseDto } from '../emails/dto/get-email-response.dto';
 import { ClassificationService } from './classification.service';
 import { ClassifyPendingResponseDto } from './dto/classify-pending-response.dto';
@@ -42,7 +42,7 @@ export class ClassificationController {
   @ApiServiceUnavailableResponse({ type: ErrorResponseDto })
   classifyOne(
     @CurrentUser() userId: string,
-    @Param() dto: GetEmailRequestDto,
+    @Param() dto: IdParamDto,
   ): Promise<GetEmailResponseDto> {
     return this.classification.classifyOne(userId, dto.id);
   }
@@ -54,7 +54,7 @@ export class ClassificationController {
   @ApiNotFoundResponse({ type: ErrorResponseDto })
   setCategory(
     @CurrentUser() userId: string,
-    @Param() dto: GetEmailRequestDto,
+    @Param() dto: IdParamDto,
     @Body() body: SetCategoryRequestDto,
   ): Promise<GetEmailResponseDto> {
     return this.classification.setCategory(userId, dto.id, body.category);

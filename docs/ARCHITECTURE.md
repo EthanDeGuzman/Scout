@@ -218,6 +218,7 @@ scout/
 |   |-- eval/                 labelled datasets, eval runner, scoring and run comparison
 |   |-- test/
 |   |   |-- unit/             unit tests, mirroring src/ (e.g. test/unit/modules/emails/emails.service.spec.ts)
+|   |   |-- helpers/          create-test-app.ts (builds the app) and seed.ts (test users and emails)
 |   |   |-- *.e2e-spec.ts     end-to-end API tests (run one at a time: they share one database)
 |   |   |-- setup-e2e.ts      Jest globalSetup: migrates the scout_test database before e2e runs
 |   |-- src/

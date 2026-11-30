@@ -55,6 +55,13 @@ describe('Jobs (e2e)', () => {
     return n;
   }
 
+  async function dropFailTrigger(): Promise<void> {
+    await dataSource.query(
+      `DROP TRIGGER IF EXISTS e2e_fail_event ON application_events`,
+    );
+    await dataSource.query(`DROP FUNCTION IF EXISTS e2e_fail_event()`);
+  }
+
   const expectErrorCode = (res: request.Response, code: string) =>
     expect(res.body).toMatchObject({ error: { code } });
 
@@ -68,6 +75,11 @@ describe('Jobs (e2e)', () => {
       'other@scout.test',
       'Other User',
     );
+    // Leftovers from a run that was cut off would collide with the emails
+    // this file inserts.
+    await dataSource.query(`DELETE FROM emails WHERE user_id = ANY($1)`, [
+      [demoUserId, otherUserId],
+    ]);
   });
 
   beforeEach(async () => {
@@ -78,6 +90,10 @@ describe('Jobs (e2e)', () => {
   });
 
   afterAll(async () => {
+    await dataSource.query(
+      `DELETE FROM job_applications WHERE user_id = ANY($1)`,
+      [[demoUserId, otherUserId]],
+    );
     await dataSource.query(`DELETE FROM emails WHERE user_id = ANY($1)`, [
       [demoUserId, otherUserId],
     ]);
@@ -398,23 +414,22 @@ describe('Jobs (e2e)', () => {
       const job = await createJob();
       // A trigger that makes every event insert fail simulates a database
       // error halfway through the transaction.
-      await dataSource.query(`
-        CREATE OR REPLACE FUNCTION e2e_fail_event() RETURNS trigger AS $$
-        BEGIN RAISE EXCEPTION 'forced failure'; END $$ LANGUAGE plpgsql`);
-      await dataSource.query(`
-        CREATE TRIGGER e2e_fail_event BEFORE INSERT ON application_events
-        FOR EACH ROW EXECUTE FUNCTION e2e_fail_event()`);
+      // A run that was cut off earlier may have left the trigger behind.
+      await dropFailTrigger();
       try {
+        await dataSource.query(`
+          CREATE OR REPLACE FUNCTION e2e_fail_event() RETURNS trigger AS $$
+          BEGIN RAISE EXCEPTION 'forced failure'; END $$ LANGUAGE plpgsql`);
+        await dataSource.query(`
+          CREATE TRIGGER e2e_fail_event BEFORE INSERT ON application_events
+          FOR EACH ROW EXECUTE FUNCTION e2e_fail_event()`);
         const res = await http()
           .patch(`${API}/${job.id}`)
           .send({ status: 'APPLIED', notes: 'must not be saved' })
           .expect(500);
         expectErrorCode(res, 'INTERNAL_ERROR');
       } finally {
-        await dataSource.query(
-          `DROP TRIGGER IF EXISTS e2e_fail_event ON application_events`,
-        );
-        await dataSource.query(`DROP FUNCTION IF EXISTS e2e_fail_event()`);
+        await dropFailTrigger();
       }
 
       const after = await getJob(job.id);

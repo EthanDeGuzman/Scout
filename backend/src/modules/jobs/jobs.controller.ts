@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -41,6 +42,8 @@ export class JobsController {
   @ApiOperation({ summary: 'Create a job application' })
   @ApiCreatedResponse({ type: GetJobResponseDto })
   @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({ type: ErrorResponseDto })
   create(
     @CurrentUser() userId: string,
     @Body() body: CreateJobRequestDto,

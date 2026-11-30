@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isUniqueViolation } from '../../database/pg-errors';
 import { CreateJobRequestDto } from './dto/create-job-request.dto';
 import {
   GetJobResponseDto,
@@ -22,8 +24,23 @@ export class JobsService {
     userId: string,
     dto: CreateJobRequestDto,
   ): Promise<GetJobResponseDto> {
-    const job = await this.repo.create(userId, dto);
-    return { ...job, events: [] };
+    if (
+      dto.sourceEmailId &&
+      !(await this.repo.emailExists(userId, dto.sourceEmailId))
+    ) {
+      throw new NotFoundException('Email not found');
+    }
+    try {
+      const job = await this.repo.create(userId, dto);
+      return { ...job, events: [] };
+    } catch (err) {
+      if (isUniqueViolation(err, 'uq_jobs_user_source_email')) {
+        throw new ConflictException(
+          'An application already exists for this email',
+        );
+      }
+      throw err;
+    }
   }
 
   async list(

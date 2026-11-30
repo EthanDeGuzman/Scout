@@ -7,6 +7,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
 } from 'class-validator';
@@ -72,4 +73,12 @@ export class CreateJobRequestDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'appliedAt must be YYYY-MM-DD' })
   @IsISO8601({ strict: true })
   appliedAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Email this application was created from. One application per email.',
+  })
+  @IsOptional()
+  @IsUUID()
+  sourceEmailId?: string;
 }

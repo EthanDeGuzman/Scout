@@ -34,12 +34,21 @@ const UPDATE_COLUMNS: Record<keyof UpdateJobRequestDto, string> = {
 export class JobsRepository {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
+  async emailExists(userId: string, emailId: string): Promise<boolean> {
+    const rows: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM emails WHERE user_id = $1 AND id = $2`,
+      [userId, emailId],
+    );
+    return rows.length > 0;
+  }
+
   async create(userId: string, dto: CreateJobRequestDto): Promise<JobDto> {
     const rows: JobDto[] = await this.dataSource.query(
       `INSERT INTO job_applications
          (user_id, company_name, job_title, location, salary_text,
-          recruiter_name, recruiter_email, status, notes, applied_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+          recruiter_name, recruiter_email, status, notes, applied_at,
+          source_email_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING ${JOB_COLUMNS}`,
       [
         userId,
@@ -52,6 +61,7 @@ export class JobsRepository {
         dto.status ?? JobStatus.DISCOVERED,
         dto.notes ?? null,
         dto.appliedAt ?? null,
+        dto.sourceEmailId ?? null,
       ],
     );
     return rows[0];

@@ -41,6 +41,8 @@ describe('validateReply', () => {
     'Dear {{recruiter}},\n\nThanks.',
     'Hi <Your Name>,\n\nThanks.',
     'Hi <insert recruiter name>,\n\nThanks.',
+    'Hi [Recruiter Name],\n\nThanks.',
+    'Dear [Hiring Manager],\n\nThanks.',
   ])('rejects an unfilled placeholder in %j', (raw) => {
     expect(validateReply(raw)).toEqual({ ok: false, problem: 'PLACEHOLDER' });
   });
@@ -49,6 +51,9 @@ describe('validateReply', () => {
     'I can talk at 3 < 4pm or 5 > 4pm.',
     'See you at the office (Dublin).',
     'Thanks, I will send my CV by Friday.',
+    'Thanks for the "[External] Interview" invitation.',
+    'I will write to <recruiter@acme.io> today.',
+    'You can reach me at <name@example.com>.',
   ])('does not flag ordinary text in %j', (raw) => {
     expect(validateReply(raw).ok).toBe(true);
   });

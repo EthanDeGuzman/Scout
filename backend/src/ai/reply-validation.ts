@@ -2,9 +2,12 @@ export const MAX_REPLY_CHARS = 3000;
 
 // Text that looks like a template slot the model forgot to fill in.
 const PLACEHOLDER_PATTERNS: RegExp[] = [
-  /\[[^\]\n]{1,80}\]/, // [Your Name], [Company]
+  // [Your Name], [Company]. Other bracketed text, like a quoted "[External]"
+  // subject tag, is left alone.
+  /\[\s*(your|insert|company|name|recruiter|hiring|role|position|job|title|date|time|first|last|sender|candidate|phone|email|link|salary|location)\b[^\]\n]{0,80}\]/i,
   /\{\{[^}\n]{1,80}\}\}/, // {{name}}
-  /<\s*(your|insert|company|name|recruiter)\b[^>\n]{0,80}>/i, // <Your Name>
+  // <Your Name>. The lookahead keeps <recruiter@acme.io> from matching.
+  /<\s*(your|insert|company|name|recruiter)\b(?![@.])[^>\n]{0,80}>/i,
 ];
 
 export type ReplyProblem = 'EMPTY' | 'TOO_LONG' | 'PLACEHOLDER';

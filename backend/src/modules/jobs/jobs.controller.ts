@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -24,6 +25,7 @@ import { IdParamDto } from '../../common/dto/id-param.dto';
 import { GetJobResponseDto, ListJobsResponseDto } from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobsService } from './jobs.service';
+import { UpdateJobRequestDto } from './dto/update-job-request.dto';
 
 @ApiTags('jobs')
 @Controller('jobs')
@@ -75,5 +77,21 @@ export class JobsController {
     @Param() dto: IdParamDto,
   ): Promise<void> {
     return this.jobs.delete(userId, dto.id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({
+    summary:
+      'Update fields or status. A status change also records a history event',
+  })
+  @ApiOkResponse({ type: GetJobResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  update(
+    @CurrentUser() userId: string,
+    @Param() dto: IdParamDto,
+    @Body() body: UpdateJobRequestDto,
+  ): Promise<GetJobResponseDto> {
+    return this.jobs.update(userId, dto.id, body);
   }
 }

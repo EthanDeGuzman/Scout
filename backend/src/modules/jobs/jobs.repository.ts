@@ -5,6 +5,7 @@ import { CreateJobRequestDto } from './dto/create-job-request.dto';
 import { JobDto, JobEventDto } from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobStatus } from './job-status.enum';
+import { UpdateJobRequestDto } from './dto/update-job-request.dto';
 
 // "date" columns come back from node-pg as JS Dates and shift with the
 // timezone, so applied_at is formatted as plain YYYY-MM-DD text instead.
@@ -14,6 +15,19 @@ const JOB_COLUMNS = `
   recruiter_name AS "recruiterName", recruiter_email AS "recruiterEmail",
   status, notes, to_char(applied_at, 'YYYY-MM-DD') AS "appliedAt",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
+
+// Whitelist of updatable fields. Column names come from here, never from user input.
+const UPDATE_COLUMNS: Record<keyof UpdateJobRequestDto, string> = {
+  companyName: 'company_name',
+  jobTitle: 'job_title',
+  location: 'location',
+  salaryText: 'salary_text',
+  recruiterName: 'recruiter_name',
+  recruiterEmail: 'recruiter_email',
+  status: 'status',
+  notes: 'notes',
+  appliedAt: 'applied_at',
+};
 
 @Injectable()
 export class JobsRepository {
@@ -97,5 +111,49 @@ export class JobsRepository {
       [userId, id],
     );
     return affected > 0;
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateJobRequestDto,
+  ): Promise<JobDto | null> {
+    return this.dataSource.transaction(async (manager) => {
+      // FOR UPDATE locks the row, so two concurrent status changes can't both
+      // read the same "old" status and write contradictory history.
+      const current: { status: JobStatus }[] = await manager.query(
+        `SELECT status FROM job_applications
+          WHERE user_id = $1 AND id = $2 FOR UPDATE`,
+        [userId, id],
+      );
+      if (!current[0]) return null;
+
+      const params: unknown[] = [userId, id];
+      const sets = ['updated_at = now()'];
+      for (const [field, column] of Object.entries(UPDATE_COLUMNS)) {
+        const value = dto[field as keyof UpdateJobRequestDto];
+        if (value === undefined) continue;
+        params.push(value);
+        sets.push(`${column} = $${params.length}`);
+      }
+
+      // TypeORM returns [rows, affectedCount] for UPDATE.
+      const [rows]: [JobDto[], number] = await manager.query(
+        `UPDATE job_applications SET ${sets.join(', ')}
+          WHERE user_id = $1 AND id = $2
+          RETURNING ${JOB_COLUMNS}`,
+        params,
+      );
+
+      if (dto.status && dto.status !== current[0].status) {
+        await manager.query(
+          `INSERT INTO application_events
+             (job_application_id, event_type, description)
+           VALUES ($1, 'STATUS_CHANGE', $2)`,
+          [id, `Status changed from ${current[0].status} to ${dto.status}`],
+        );
+      }
+      return rows[0];
+    });
   }
 }

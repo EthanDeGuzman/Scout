@@ -1,8 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateJobRequestDto } from './dto/create-job-request.dto';
 import { GetJobResponseDto, ListJobsResponseDto } from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobsRepository } from './jobs.repository';
+import { UpdateJobRequestDto } from './dto/update-job-request.dto';
 
 @Injectable()
 export class JobsService {
@@ -34,5 +39,26 @@ export class JobsService {
   async delete(userId: string, id: string): Promise<void> {
     const deleted = await this.repo.delete(userId, id);
     if (!deleted) throw new NotFoundException('Job application not found');
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    dto: UpdateJobRequestDto,
+  ): Promise<GetJobResponseDto> {
+    // PartialType lets null through validation, but these columns are NOT NULL.
+    for (const field of ['companyName', 'jobTitle', 'status'] as const) {
+      if ((dto[field] as unknown) === null) {
+        throw new BadRequestException(`${field} cannot be null`);
+      }
+    }
+    if (Object.values(dto).every((v) => v === undefined)) {
+      throw new BadRequestException('No fields to update');
+    }
+
+    const job = await this.repo.update(userId, id, dto);
+    if (!job) throw new NotFoundException('Job application not found');
+    const events = await this.repo.findEvents(userId, job.id);
+    return { ...job, events };
   }
 }

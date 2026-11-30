@@ -4,6 +4,8 @@ import {
   AIProvider,
   ClassificationResult,
   EmailForAI,
+  ReplyInput,
+  ReplyResult,
 } from './ai-provider.interface';
 
 /** Test double: classifies by keyword, instantly, with no model involved. */
@@ -35,6 +37,22 @@ export class FakeAIProvider implements AIProvider {
       needsReview: false,
       modelName: 'fake',
       promptVersion: 'fake_v1',
+      durationMs: 0,
+    });
+  }
+
+  generateReply(input: ReplyInput): Promise<ReplyResult> {
+    const { email, profile, tone } = input;
+    const first = email.senderName.split(' ')[0] || 'there';
+
+    return Promise.resolve({
+      body:
+        `Hi ${first},\n\n` +
+        `Thank you for your email about "${email.subject}". ` +
+        `I will get back to you shortly. (${tone.toLowerCase()} reply)\n\n` +
+        `Best regards,\n${profile.fullName}`,
+      modelName: 'fake',
+      promptVersion: 'fake_reply_v1',
       durationMs: 0,
     });
   }

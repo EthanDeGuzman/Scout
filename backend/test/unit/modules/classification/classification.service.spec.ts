@@ -60,7 +60,7 @@ describe('ClassificationService', () => {
     service = new ClassificationService(
       repo as unknown as ClassificationRepository,
       { getById } as unknown as EmailsService,
-      { classifyEmail },
+      { classifyEmail, generateReply: jest.fn() },
     );
     jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });

@@ -10,6 +10,8 @@ import { EmailsModule } from './modules/emails/emails.module';
 import { ClassificationModule } from './modules/classification/classification.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { ProfileModule } from './modules/profile/profile.module';
+import { DraftsModule } from './modules/drafts/drafts.module';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     ClassificationModule,
     JobsModule,
     DashboardModule,
+    ProfileModule,
+    DraftsModule,
   ],
 
   providers: [

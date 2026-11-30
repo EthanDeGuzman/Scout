@@ -63,7 +63,7 @@ export class EnvironmentVariables {
   /** Names a file in src/ai/prompts/. The pattern also blocks path tricks. */
   @IsString()
   @Matches(/^reply_v\d+$/)
-  REPLY_PROMPT_VERSION: string = 'reply_v1';
+  REPLY_PROMPT_VERSION: string = 'reply_v2';
 
   @ValidateIf((o: EnvironmentVariables) => o.AUTH_MODE === AuthMode.MICROSOFT)
   @IsString()

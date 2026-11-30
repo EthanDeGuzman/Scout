@@ -11,7 +11,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { trim, trimToUndefined } from '../../../common/dto/transforms';
+import { trim, trimToNull } from '../../../common/dto/transforms';
 import { JobStatus } from '../job-status.enum';
 
 export class CreateJobRequestDto {
@@ -31,28 +31,28 @@ export class CreateJobRequestDto {
 
   @ApiPropertyOptional({ example: 'Remote' })
   @IsOptional()
-  @Transform(trimToUndefined)
+  @Transform(trimToNull)
   @IsString()
   @MaxLength(200)
   location?: string;
 
   @ApiPropertyOptional({ example: '€70–80k' })
   @IsOptional()
-  @Transform(trimToUndefined)
+  @Transform(trimToNull)
   @IsString()
   @MaxLength(100)
   salaryText?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @Transform(trimToUndefined)
+  @Transform(trimToNull)
   @IsString()
   @MaxLength(200)
   recruiterName?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @Transform(trimToUndefined)
+  @Transform(trimToNull)
   @IsEmail()
   @MaxLength(320)
   recruiterEmail?: string;
@@ -64,6 +64,7 @@ export class CreateJobRequestDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trimToNull)
   @IsString()
   @MaxLength(5000)
   notes?: string;

@@ -71,7 +71,7 @@ export class JobsService {
     // PartialType lets null through validation, but these columns are NOT NULL.
     for (const field of ['companyName', 'jobTitle', 'status'] as const) {
       if ((dto[field] as unknown) === null) {
-        throw new BadRequestException(`${field} cannot be null`);
+        throw new BadRequestException([`${field} cannot be null`]);
       }
     }
     if (Object.values(dto).every((v) => v === undefined)) {

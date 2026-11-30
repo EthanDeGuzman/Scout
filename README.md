@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation. The job tracker, reply drafting, Outlook sync and frontend are still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, and the job tracker API. The dashboard, reply drafting, Outlook sync and frontend are still to come (see [Roadmap](#roadmap)).
 
 ## Features
 

@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation. Job tracker: create, list, get and delete are built; status changes, events, create-from-email and the dashboard are next. Sync, auth, drafts and the frontend are described as designed, not built.
+> Status: built: foundation, emails, classification and its evaluation, and the job tracker API (CRUD, status changes with history, interview and note events, create-from-email). The dashboard is next. Sync, auth, drafts and the frontend are described as designed, not built.
 
 ## 1. Overview
 
@@ -46,7 +46,7 @@ Each feature lives in `backend/src/modules/<feature>/`:
 | `*.module.ts` | Wires controller, providers, imports, exports |
 | `*.controller.ts` | Routes. Takes request DTOs, calls the service, returns response DTOs |
 | `*.service.ts` | Business logic. Knows nothing about HTTP |
-| `*.repository.ts` | SQL only. Every method takes `userId` and filters by it |
+| `*.repository.ts` | SQL only. Every query reached from a request filters by `userId`. Follow-up writes made after an ownership-checked claim or lock use the row id |
 | `dto/` | Validated request DTOs and documented response DTOs |
 
 Built: `health`, `emails`, `classification`, `jobs` (in progress). Planned: `auth`, `drafts`, `profile`, `dashboard`, `sync`.
@@ -79,7 +79,7 @@ const rows: EmailRow[] = await this.dataSource.query(
 );
 ```
 
-Transactions use `dataSource.transaction(async (manager) => ...)`. A repository method that needs a transaction opens it itself and runs every query through the `manager`, so callers never pass one around.
+Transactions use `dataSource.transaction(async (manager) => ...)`. A repository method that needs a transaction opens it itself and runs every query through the `manager`, so callers never pass one around. Where a write depends on a value just read, lock the row first (`SELECT ... FOR UPDATE`), as `JobsRepository.update` does for status changes. Unique-index violations are mapped with `isUniqueViolation(err, indexName)` from `database/pg-errors.ts`.
 
 ## 6. Database
 
@@ -90,7 +90,7 @@ Conventions:
 - Foreign keys everywhere; `ON DELETE CASCADE` from `users` so deleting a user removes all their data.
 - Repositories map `snake_case` rows to `camelCase` objects.
 - `date` columns (`job_applications.applied_at`) are formatted in SQL with `to_char` and returned as `YYYY-MM-DD` text. node-pg would otherwise return a JS `Date` that shifts with the timezone.
-- Optional text fields that arrive blank are stored as `NULL`, never `''`.
+- Optional text fields that arrive blank are stored as `NULL`, never `''`. On `PATCH`, an omitted field is unchanged and a blank or `null` optional field is cleared.
 
 Schema changes are migrations written as raw SQL (`npm run migration:run`). Every migration has a working `down`, and an applied migration is never edited; fixes go in a new one.
 

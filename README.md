@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker and the dashboard. Reply drafting, Outlook sync and the frontend are still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook sync and the frontend are still to come (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -111,6 +111,24 @@ curl http://localhost:3001/api/v1/dashboard/summary
 
 `POST /jobs/:id/events` adds an interview or a note. Passing `sourceEmailId` to `POST /jobs` links an application to an email, and a second application from the same email returns 409.
 
+### Try reply drafting
+
+Ollama must be running. `npm run db:seed` creates a sample career profile.
+
+```bash
+curl http://localhost:3001/api/v1/emails        # copy an email "id"
+
+curl -X POST http://localhost:3001/api/v1/emails/<id>/drafts \
+  -H 'Content-Type: application/json' \
+  -d '{"tone":"FRIENDLY"}'
+
+curl -X PATCH http://localhost:3001/api/v1/drafts/<draftId> \
+  -H 'Content-Type: application/json' \
+  -d '{"editedBody":"My own wording"}'
+```
+
+The tones are `PROFESSIONAL`, `FRIENDLY`, `ENTHUSIASTIC` and `CONCISE`. Leave out `tone` to use the one in your profile (`GET` and `PUT /profile`). Each `POST` makes a new draft and keeps the old ones. Your edit goes in its own field and never replaces the generated text. `POST` returns 409 when you have no profile, and 502 when the model keeps returning unusable replies. Scout never sends a draft.
+
 ### API conventions
 
 - All routes are under `/api/v1`.
@@ -142,9 +160,10 @@ Run from `backend/`:
 | `npm run lint` | Lint and auto-fix (`lint:check` only reports) |
 | `npm run migration:create -- src/database/migrations/<Name>` | Create a migration |
 | `npm run migration:run` / `migration:revert` | Apply / undo migrations |
-| `npm run db:seed` | Load the demo user and 20 fake emails; 4 are left unclassified |
+| `npm run db:seed` | Load the demo user, a sample career profile and 20 fake emails; 4 are left unclassified |
 | `npm run eval` | Score the classifier on a labelled dataset (`EVAL_DATASET`, default `dataset.jsonl`). Needs Ollama |
 | `npm run eval:compare -- <runA> <runB>` | Compare two saved eval runs with a paired significance test |
+| `npm run eval:replies` | Generate drafts for the seeded emails and run automatic checks. Writes every draft to a Markdown file for you to read. Needs Ollama and `db:seed`. Options: `-- --tone=CONCISE --limit=3` |
 
 ### Running the tests
 
@@ -193,7 +212,7 @@ Scout can connect to a real mailbox, so:
 - [x] Emails in the database (demo mode)
 - [x] AI classification and evaluation
 - [x] Job tracker and dashboard
-- [ ] Career profile and reply drafting
+- [x] Career profile and reply drafting
 - [ ] Outlook connection and sync
 - [ ] Save drafts to Outlook
 - [ ] Frontend

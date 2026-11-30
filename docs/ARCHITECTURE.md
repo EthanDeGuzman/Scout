@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email) and the dashboard. Sync, auth, drafts and the frontend are described as designed, not built.
+> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile and reply drafting. Sync, auth and the frontend are described as designed, not built.
 
 ## 1. Overview
 
@@ -49,7 +49,7 @@ Each feature lives in `backend/src/modules/<feature>/`:
 | `*.repository.ts` | SQL only. Every query reached from a request filters by `userId`. Follow-up writes made after an ownership-checked claim or lock use the row id |
 | `dto/` | Validated request DTOs and documented response DTOs |
 
-Built: `health`, `emails`, `classification`, `jobs`, `dashboard`. Planned: `auth`, `drafts`, `profile`, `sync`.
+Built: `health`, `emails`, `classification`, `jobs`, `dashboard`, `profile`, `drafts`. Planned: `auth`, `sync`.
 
 Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToUndefined` and `toBoolean` transforms. Move code there once two modules need it.
 
@@ -106,7 +106,7 @@ Schema changes are migrations written as raw SQL (`npm run migration:run`). Ever
 | `reply_drafts` | Generated and edited replies, tone, status, Outlook draft id, model and prompt version |
 | `job_applications` | Company, title, status, recruiter details, optional source email (`ON DELETE SET NULL`) |
 | `application_events` | Status changes, interviews and notes per application |
-| `career_profiles` | Skills, preferred titles and locations, preferred tone. One per user |
+| `career_profiles` | Name, title, years of experience, summary, skills, preferred titles and locations, preferred tone. One per user (`user_id` is unique) |
 | `sync_state` | Per user and folder: delta link, last synced time, status |
 
 Indexes:
@@ -116,6 +116,7 @@ Indexes:
 - `job_applications (user_id, status)`, `job_applications (user_id, created_at DESC)`, `job_applications (source_email_id)`
 - `job_applications (user_id, source_email_id) WHERE source_email_id IS NOT NULL`, unique: one application per source email. Creating a second one from the same email returns 409.
 - `application_events (job_application_id, event_date DESC)`, `application_events (event_type, event_date)`
+- `reply_drafts (email_id, created_at DESC)` for listing drafts, `reply_drafts (user_id)`
 
 Retention: data stays until the user deletes it. `DELETE /api/v1/me` cascades through everything, including the token cache. Sync only reads the last `SYNC_LOOKBACK_DAYS` days of the Inbox.
 
@@ -128,18 +129,21 @@ export const AI_PROVIDER = Symbol('AI_PROVIDER');
 
 export interface AIProvider {
   classifyEmail(input: EmailForAI): Promise<ClassificationResult>;
+  generateReply(input: ReplyInput): Promise<ReplyResult>;
 }
 ```
 
-`generateReply` joins the interface when reply drafting is built. `AiModule` binds `AI_PROVIDER` to `OllamaProvider`. Tests override it with `FakeAIProvider`, so nothing needs Ollama running.
+`AiModule` binds `AI_PROVIDER` to `OllamaProvider`. Tests override it with `FakeAIProvider`, so nothing needs Ollama running.
 
 ### Calling Ollama
 
 `POST {OLLAMA_BASE_URL}/api/chat` with `stream: false`, `think: false` (thinking mode is slower and adds nothing here), a JSON Schema in `format` so replies have a fixed shape, `temperature: 0` and a fixed `seed` for repeatability, and `AbortSignal.timeout(OLLAMA_TIMEOUT_MS)`. The email body is cut to 8,000 characters. If Ollama is unreachable the API returns `503 AI_UNAVAILABLE`. A timeout is different: Ollama is up but too slow for that email, so it counts as a failed attempt (see section 8).
 
+Replies use the same call with three changes: no `format` schema (a reply is plain text), `temperature: 0.7` with no seed so each regeneration differs, and the same timeout.
+
 ### Prompts
 
-Prompts are versioned files in `backend/src/ai/prompts/` (`classify_v1.md` to `classify_v5.md`), copied into `dist` by `nest-cli.json`. `CLASSIFY_PROMPT_VERSION` picks the classification prompt at startup (default `classify_v5`), and env validation only accepts names of the form `classify_vN`. The same string is stored with every result, so each stored classification traces back to the file that produced it. A prompt with recorded results is never edited; the next change goes in a new version.
+Prompts are versioned files in `backend/src/ai/prompts/` (`classify_v1.md` to `classify_v5.md`, `reply_v1.md` and `reply_v2.md`), copied into `dist` by `nest-cli.json`. `CLASSIFY_PROMPT_VERSION` and `REPLY_PROMPT_VERSION` pick the prompts at startup (defaults `classify_v5` and `reply_v2`), and env validation only accepts names of the form `classify_vN` and `reply_vN`. The same string is stored with every result, so each stored classification traces back to the file that produced it. A prompt with recorded results is never edited; the next change goes in a new version.
 
 ### Validation of model output
 
@@ -149,11 +153,17 @@ Prompts are versioned files in `backend/src/ai/prompts/` (`classify_v1.md` to `c
 4. Clear all extracted fields unless the category is `JOB_OPPORTUNITY`, `INTERVIEW` or `APPLICATION_UPDATE`.
 5. Set `needs_review` when confidence is below `CLASSIFICATION_REVIEW_THRESHOLD`.
 
+### Validation of replies
+
+A reply must be non-empty, at most 3,000 characters, and free of placeholders such as `[Your Name]`, `{{name}}` or `<Your Name>` (`ai/reply-validation.ts`). A failing reply gets one retry. After that the provider throws `AiInvalidOutputException`, and the drafts service returns `502 UPSTREAM_ERROR` with a fixed message and stores nothing. The log holds a problem code, never the reply text. `PATCH /drafts/:id` only checks that an edit is non-empty and within the length limit.
+
 ### Prompt injection
 
 Email content is untrusted.
 
 - Instructions go only in the system message. Email content goes only in the user message inside `<email>` tags, and the system prompt says to treat it as data. Any `</email` inside the email text is escaped, so an email cannot close the tag early.
+- Replies follow the same rule. The email goes in `<email>` tags and the career profile goes in separate `<profile>` tags.
+- The reply prompt tells the model to draft and never decide. It must not accept, decline or confirm anything for the user, promise a date, or claim an attachment. The user edits every draft.
 - The model has no tools and cannot call the API, read tokens or send anything.
 - Output must pass validation. Free text is never executed or used to build SQL.
 - Outlook drafts are created only on a user click. Nothing is ever sent.
@@ -166,8 +176,9 @@ Email content is untrusted.
 - `run-eval.ts` (`npm run eval`) sends the dataset named in `EVAL_DATASET` through the real provider. It prints the scores and writes every answer, with the model's reason, to a JSON file outside the repo (`EVAL_RESULTS_DIR`, default `~/.scout/eval-results`).
 - `score.ts` turns saved answers into scores, so a run can be rescored without calling the model.
 - `compare.ts` (`npm run eval:compare`) pairs two saved runs email by email and tests whether the difference is chance.
+- `run-reply-check.ts` (`npm run eval:replies`) generates drafts for the seeded demo emails at every tone and runs the checks in `reply-checks.ts`: word limit, sign-off, no subject line or markdown, no invented numbers, no false attachment, no echoed injection text. Replies have no single right answer, so the result is a pass count, not an accuracy score. The script writes a JSON file and a Markdown file with every draft to read by hand.
 
-The eval calls real Ollama, so it runs locally, not in CI. Datasets, metrics and results are in `docs/AI_EVALUATION.md`, and the model choice is in `docs/decisions/0006-model-choice.md`.
+The eval calls real Ollama, so it runs locally, not in CI. Datasets, metrics and results are in `docs/AI_EVALUATION.md`. The decisions are in `docs/decisions/0006-model-choice.md` and `docs/decisions/0007-reply-prompt.md`.
 
 ## 8. Sync and background work
 
@@ -215,7 +226,7 @@ scout/
 |   |-- LABELLING_GUIDE.md    rules for labelling eval emails
 |   |-- decisions/            short decision records
 |-- backend/
-|   |-- eval/                 labelled datasets, eval runner, scoring and run comparison
+|   |-- eval/                 labelled datasets, eval runner, scoring, run comparison and the reply check
 |   |-- test/
 |   |   |-- unit/             unit tests, mirroring src/ (e.g. test/unit/modules/emails/emails.service.spec.ts)
 |   |   |-- helpers/          create-test-app.ts (builds the app) and seed.ts (test users and emails)

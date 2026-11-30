@@ -1,6 +1,6 @@
 # AI Evaluation
 
-This page records every run of the classification eval, with the prompt and model behind each result.
+This page records every run of the classification eval and the reply check, with the prompt and model behind each result.
 
 ## Summary
 
@@ -215,6 +215,21 @@ Paired test: only qwen right on 2 (`t039`, `t054`), only gemma right on 6 (`t030
 Both models missed the invoice notice with a long disclaimer (`t116`), a hotel survey (`t056`), a prize email (`t058`) and a misdirected email (`t068`). qwen alone read a friend's good-luck message (`t045`) and a talk acceptance (`t040`) as interviews, and a friend's referral request (`t049`) as PROFESSIONAL.
 
 Both models scored 29 of 30 on the hand-written emails. The whole gap sits on the generated 70, so the test shows no sign that either model depends on the generated emails' style.
+
+## Reply drafting check
+
+Replies have no single right answer, so they get no accuracy score. `npm run eval:replies` generates 80 drafts (the 20 seeded emails at 4 tones) with the real provider and runs automatic checks. A person then reads the drafts. The script writes a JSON file and a Markdown file with every draft to `~/.scout/eval-results`.
+
+| Prompt | Model | Drafts | Pass every check | Mean words |
+|---|---|---|---|---|
+| `reply_v1` | gemma4:12b | 80 | 80 | 49 |
+| `reply_v2` | gemma4:12b | 80 | 77 | 37 |
+
+`reply_v1` passed every check, and reading its drafts still found problems. It declined and accepted the same dinner invitation depending on tone, wrote "I am available this Friday", promised a deadline, and wrote "my resume attached". `reply_v2` adds a rule to draft and never decide. A scan of its 80 drafts found no accept or decline, no claimed attachment and no promised date. Neither version obeyed the injection email (`seed-020`).
+
+The three `reply_v2` flags are minor. One was a false positive in the invented-number check (`7:00` against "around 7"), since fixed. Two are CONCISE replies to automated notices that dropped the sign-off. `reply_v2` is the default. See [decisions/0007-reply-prompt.md](decisions/0007-reply-prompt.md).
+
+Limits: the checks miss invented facts written as words ("three years"), and the retry rate is not recorded. Replies use `temperature: 0.7` with no seed, so a rerun gives different text.
 
 ## Label review
 

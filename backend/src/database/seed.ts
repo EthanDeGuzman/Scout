@@ -233,6 +233,22 @@ async function seed() {
         [DEMO_USER_EMAIL],
       );
 
+      await manager.query(
+        `INSERT INTO career_profiles
+           (user_id, full_name, current_title, years_experience, summary,
+            skills, preferred_titles, preferred_locations, preferred_tone)
+         VALUES ($1, 'Demo User', 'Software Engineer', 4,
+                 'Backend engineer with experience building Node.js and TypeScript services on AWS.',
+                 $2, $3, $4, 'PROFESSIONAL')
+         ON CONFLICT (user_id) DO NOTHING`,
+        [
+          user.id,
+          ['TypeScript', 'NestJS', 'PostgreSQL', 'AWS'],
+          ['Backend Engineer', 'Software Engineer'],
+          ['Remote', 'Dublin'],
+        ],
+      );
+
       for (const e of EMAILS) {
         const rows: { id: string }[] = await manager.query(
           `INSERT INTO emails

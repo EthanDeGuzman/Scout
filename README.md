@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, and the job tracker API. The dashboard, reply drafting, Outlook sync and frontend are still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker and the dashboard. Reply drafting, Outlook sync and the frontend are still to come (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -93,6 +93,24 @@ curl -X POST http://localhost:3001/api/v1/emails/classify-pending
 
 The 4 unclassified seed emails go to Ollama one at a time, and the response counts the outcomes. `POST /emails/:id/classify` re-runs one email and `PUT /emails/:id/category` corrects a category. Both are in Swagger UI.
 
+### Try the job tracker
+
+```bash
+curl -X POST http://localhost:3001/api/v1/jobs \
+  -H 'Content-Type: application/json' \
+  -d '{"companyName":"Northwind","jobTitle":"Software Engineer"}'
+# returns the new application with "status":"DISCOVERED" and its "id"
+
+curl -X PATCH http://localhost:3001/api/v1/jobs/<id> \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"APPLIED"}'
+# the status change is saved with a STATUS_CHANGE event in the same transaction
+
+curl http://localhost:3001/api/v1/dashboard/summary
+```
+
+`POST /jobs/:id/events` adds an interview or a note. Passing `sourceEmailId` to `POST /jobs` links an application to an email, and a second application from the same email returns 409.
+
 ### API conventions
 
 - All routes are under `/api/v1`.
@@ -174,7 +192,7 @@ Scout can connect to a real mailbox, so:
 - [x] Backend foundation: config, database, migrations, error handling, health check, CI
 - [x] Emails in the database (demo mode)
 - [x] AI classification and evaluation
-- [ ] Job tracker and dashboard
+- [x] Job tracker and dashboard
 - [ ] Career profile and reply drafting
 - [ ] Outlook connection and sync
 - [ ] Save drafts to Outlook

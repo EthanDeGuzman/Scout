@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation, and the job tracker API (CRUD, status changes with history, interview and note events, create-from-email). The dashboard is next. Sync, auth, drafts and the frontend are described as designed, not built.
+> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email) and the dashboard. Sync, auth, drafts and the frontend are described as designed, not built.
 
 ## 1. Overview
 
@@ -49,7 +49,7 @@ Each feature lives in `backend/src/modules/<feature>/`:
 | `*.repository.ts` | SQL only. Every query reached from a request filters by `userId`. Follow-up writes made after an ownership-checked claim or lock use the row id |
 | `dto/` | Validated request DTOs and documented response DTOs |
 
-Built: `health`, `emails`, `classification`, `jobs` (in progress). Planned: `auth`, `drafts`, `profile`, `dashboard`, `sync`.
+Built: `health`, `emails`, `classification`, `jobs`, `dashboard`. Planned: `auth`, `drafts`, `profile`, `sync`.
 
 Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToUndefined` and `toBoolean` transforms. Move code there once two modules need it.
 

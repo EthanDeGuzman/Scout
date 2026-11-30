@@ -1,0 +1,79 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ErrorResponseDto } from '../../common/dto/error-response.dto';
+import { CreateJobRequestDto } from './dto/create-job-request.dto';
+import { IdParamDto } from '../../common/dto/id-param.dto';
+import { GetJobResponseDto, ListJobsResponseDto } from './dto/job-response.dto';
+import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
+import { JobsService } from './jobs.service';
+
+@ApiTags('jobs')
+@Controller('jobs')
+export class JobsController {
+  constructor(private readonly jobs: JobsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a job application' })
+  @ApiCreatedResponse({ type: GetJobResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  create(
+    @CurrentUser() userId: string,
+    @Body() body: CreateJobRequestDto,
+  ): Promise<GetJobResponseDto> {
+    return this.jobs.create(userId, body);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'List job applications, newest first' })
+  @ApiOkResponse({ type: ListJobsResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  list(
+    @CurrentUser() userId: string,
+    @Query() query: ListJobsRequestDto,
+  ): Promise<ListJobsResponseDto> {
+    return this.jobs.list(userId, query);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get one job application with its events' })
+  @ApiOkResponse({ type: GetJobResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  getById(
+    @CurrentUser() userId: string,
+    @Param() dto: IdParamDto,
+  ): Promise<GetJobResponseDto> {
+    return this.jobs.getById(userId, dto.id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a job application and its events' })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  delete(
+    @CurrentUser() userId: string,
+    @Param() dto: IdParamDto,
+  ): Promise<void> {
+    return this.jobs.delete(userId, dto.id);
+  }
+}

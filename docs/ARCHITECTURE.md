@@ -1,8 +1,8 @@
 # Scout Architecture
 
-Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies. This document describes how it is built and why.
+Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: the foundation, emails, classification and its evaluation are built. Sections on sync, auth, drafts, jobs and the frontend describe the planned design.
+> Status: built: foundation, emails, classification and its evaluation. Job tracker: create, list, get and delete are built; status changes, events, create-from-email and the dashboard are next. Sync, auth, drafts and the frontend are described as designed, not built.
 
 ## 1. Overview
 
@@ -49,7 +49,9 @@ Each feature lives in `backend/src/modules/<feature>/`:
 | `*.repository.ts` | SQL only. Every method takes `userId` and filters by it |
 | `dto/` | Validated request DTOs and documented response DTOs |
 
-Built: `health`, `emails`, `classification`. Planned: `auth`, `drafts`, `jobs`, `profile`, `dashboard`, `sync`.
+Built: `health`, `emails`, `classification`, `jobs` (in progress). Planned: `auth`, `drafts`, `profile`, `dashboard`, `sync`.
+
+Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToUndefined` and `toBoolean` transforms. Move code there once two modules need it.
 
 External systems (Microsoft Graph, Ollama) sit behind their own modules and interfaces so services can be tested with fakes.
 
@@ -77,7 +79,7 @@ const rows: EmailRow[] = await this.dataSource.query(
 );
 ```
 
-Transactions use `dataSource.transaction(async (manager) => ...)`. Repository methods that can run inside a transaction accept an optional `EntityManager`.
+Transactions use `dataSource.transaction(async (manager) => ...)`. A repository method that needs a transaction opens it itself and runs every query through the `manager`, so callers never pass one around.
 
 ## 6. Database
 
@@ -87,6 +89,8 @@ Conventions:
 - Fixed value lists are `text` with a `CHECK` constraint, not PostgreSQL enums.
 - Foreign keys everywhere; `ON DELETE CASCADE` from `users` so deleting a user removes all their data.
 - Repositories map `snake_case` rows to `camelCase` objects.
+- `date` columns (`job_applications.applied_at`) are formatted in SQL with `to_char` and returned as `YYYY-MM-DD` text. node-pg would otherwise return a JS `Date` that shifts with the timezone.
+- Optional text fields that arrive blank are stored as `NULL`, never `''`.
 
 Schema changes are migrations written as raw SQL (`npm run migration:run`). Every migration has a working `down`, and an applied migration is never edited; fixes go in a new one.
 
@@ -105,7 +109,13 @@ Schema changes are migrations written as raw SQL (`npm run migration:run`). Ever
 | `career_profiles` | Skills, preferred titles and locations, preferred tone. One per user |
 | `sync_state` | Per user and folder: delta link, last synced time, status |
 
-Indexes: `emails (user_id, received_at DESC)`, `emails (user_id, processing_status)`, `email_classifications (email_id, created_at DESC)`.
+Indexes:
+
+- `emails (user_id, received_at DESC)`, `emails (user_id, processing_status)`
+- `email_classifications (email_id, created_at DESC)`
+- `job_applications (user_id, status)`, `job_applications (user_id, created_at DESC)`, `job_applications (source_email_id)`
+- `job_applications (user_id, source_email_id) WHERE source_email_id IS NOT NULL`, unique: one application per source email. Creating a second one from the same email returns 409.
+- `application_events (job_application_id, event_date DESC)`, `application_events (event_type, event_date)`
 
 Retention: data stays until the user deletes it. `DELETE /api/v1/me` cascades through everything, including the token cache. Sync only reads the last `SYNC_LOOKBACK_DAYS` days of the Inbox.
 
@@ -173,7 +183,7 @@ Everything runs inside the Nest process.
 - On startup, emails stuck in `PROCESSING` are reset to `PENDING`.
 - `app.enableShutdownHooks()` lets Nest stop intervals and close the database connection on `Ctrl+C`.
 
-Sync and classification communicate through events, so the two modules do not call each other directly. A queue (BullMQ and Redis) and a separate worker are possible later if this becomes slow or multi-user.
+Sync and classification communicate through events, so the two modules do not call each other directly. If this becomes slow or multi-user, the next step is BullMQ and Redis with a separate worker.
 
 ## 9. Security
 

@@ -1,0 +1,75 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import {
+  IsEmail,
+  IsEnum,
+  IsISO8601,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { trim, trimToUndefined } from '../../../common/dto/transforms';
+import { JobStatus } from '../job-status.enum';
+
+export class CreateJobRequestDto {
+  @ApiProperty({ example: 'Northwind' })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  companyName!: string;
+
+  @ApiProperty({ example: 'Software Engineer' })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  jobTitle!: string;
+
+  @ApiPropertyOptional({ example: 'Remote' })
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @MaxLength(200)
+  location?: string;
+
+  @ApiPropertyOptional({ example: '€70–80k' })
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @MaxLength(100)
+  salaryText?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsString()
+  @MaxLength(200)
+  recruiterName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(trimToUndefined)
+  @IsEmail()
+  @MaxLength(320)
+  recruiterEmail?: string;
+
+  @ApiPropertyOptional({ enum: JobStatus, default: JobStatus.DISCOVERED })
+  @IsOptional()
+  @IsEnum(JobStatus)
+  status?: JobStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  notes?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-30', description: 'YYYY-MM-DD' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'appliedAt must be YYYY-MM-DD' })
+  @IsISO8601({ strict: true })
+  appliedAt?: string;
+}

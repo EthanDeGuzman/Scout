@@ -6,6 +6,7 @@ import { JobDto, JobEventDto } from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobStatus } from './job-status.enum';
 import { UpdateJobRequestDto } from './dto/update-job-request.dto';
+import { CreateJobEventRequestDto } from './dto/create-job-event-request.dto';
 
 // "date" columns come back from node-pg as JS Dates and shift with the
 // timezone, so applied_at is formatted as plain YYYY-MM-DD text instead.
@@ -155,5 +156,25 @@ export class JobsRepository {
       }
       return rows[0];
     });
+  }
+
+  // Inserts only if the job belongs to the user, in one statement, so there is
+  // no gap between "check ownership" and "write". null means no such job.
+  async createEvent(
+    userId: string,
+    jobId: string,
+    dto: CreateJobEventRequestDto,
+  ): Promise<JobEventDto | null> {
+    const rows: JobEventDto[] = await this.dataSource.query(
+      `INSERT INTO application_events
+         (job_application_id, event_type, description, event_date)
+       SELECT id, $3::text, $4::text, COALESCE($5::timestamptz, now())
+         FROM job_applications
+        WHERE id = $1 AND user_id = $2
+       RETURNING id, event_type AS "eventType", description,
+                 event_date AS "eventDate", created_at AS "createdAt"`,
+      [jobId, userId, dto.eventType, dto.description, dto.eventDate ?? null],
+    );
+    return rows[0] ?? null;
   }
 }

@@ -4,10 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CreateJobRequestDto } from './dto/create-job-request.dto';
-import { GetJobResponseDto, ListJobsResponseDto } from './dto/job-response.dto';
+import {
+  GetJobResponseDto,
+  JobEventDto,
+  ListJobsResponseDto,
+} from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobsRepository } from './jobs.repository';
 import { UpdateJobRequestDto } from './dto/update-job-request.dto';
+import { CreateJobEventRequestDto } from './dto/create-job-event-request.dto';
 
 @Injectable()
 export class JobsService {
@@ -60,5 +65,15 @@ export class JobsService {
     if (!job) throw new NotFoundException('Job application not found');
     const events = await this.repo.findEvents(userId, job.id);
     return { ...job, events };
+  }
+
+  async createEvent(
+    userId: string,
+    jobId: string,
+    dto: CreateJobEventRequestDto,
+  ): Promise<JobEventDto> {
+    const event = await this.repo.createEvent(userId, jobId, dto);
+    if (!event) throw new NotFoundException('Job application not found');
+    return event;
   }
 }

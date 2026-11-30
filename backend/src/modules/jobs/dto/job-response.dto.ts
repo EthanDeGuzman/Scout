@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { JobStatus } from '../job-status.enum';
+import { JobEventType } from '../job-event-type.enum';
 
 export class JobDto {
   @ApiProperty() id!: string;
@@ -20,7 +21,7 @@ export class JobDto {
 
 export class JobEventDto {
   @ApiProperty() id!: string;
-  @ApiProperty() eventType!: string;
+  @ApiProperty({ enum: JobEventType }) eventType!: JobEventType;
   @ApiProperty() description!: string;
   @ApiProperty() eventDate!: Date;
   @ApiProperty() createdAt!: Date;

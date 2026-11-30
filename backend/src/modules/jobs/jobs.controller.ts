@@ -22,10 +22,15 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { CreateJobRequestDto } from './dto/create-job-request.dto';
 import { IdParamDto } from '../../common/dto/id-param.dto';
-import { GetJobResponseDto, ListJobsResponseDto } from './dto/job-response.dto';
+import {
+  GetJobResponseDto,
+  JobEventDto,
+  ListJobsResponseDto,
+} from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobsService } from './jobs.service';
 import { UpdateJobRequestDto } from './dto/update-job-request.dto';
+import { CreateJobEventRequestDto } from './dto/create-job-event-request.dto';
 
 @ApiTags('jobs')
 @Controller('jobs')
@@ -93,5 +98,18 @@ export class JobsController {
     @Body() body: UpdateJobRequestDto,
   ): Promise<GetJobResponseDto> {
     return this.jobs.update(userId, dto.id, body);
+  }
+
+  @Post(':id/events')
+  @ApiOperation({ summary: 'Add an interview or a note to an application' })
+  @ApiCreatedResponse({ type: JobEventDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  createEvent(
+    @CurrentUser() userId: string,
+    @Param() dto: IdParamDto,
+    @Body() body: CreateJobEventRequestDto,
+  ): Promise<JobEventDto> {
+    return this.jobs.createEvent(userId, dto.id, body);
   }
 }

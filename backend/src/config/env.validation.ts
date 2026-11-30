@@ -60,6 +60,11 @@ export class EnvironmentVariables {
   @Matches(/^classify_v\d+$/)
   CLASSIFY_PROMPT_VERSION: string = 'classify_v5';
 
+  /** Names a file in src/ai/prompts/. The pattern also blocks path tricks. */
+  @IsString()
+  @Matches(/^reply_v\d+$/)
+  REPLY_PROMPT_VERSION: string = 'reply_v1';
+
   @ValidateIf((o: EnvironmentVariables) => o.AUTH_MODE === AuthMode.MICROSOFT)
   @IsString()
   @IsNotEmpty()

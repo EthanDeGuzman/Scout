@@ -14,6 +14,7 @@ const settings: Record<string, unknown> = {
   OLLAMA_TIMEOUT_MS: 5000,
   CLASSIFICATION_REVIEW_THRESHOLD: 0.7,
   CLASSIFY_PROMPT_VERSION: 'classify_v1',
+  REPLY_PROMPT_VERSION: 'reply_v1',
 };
 
 const config = {

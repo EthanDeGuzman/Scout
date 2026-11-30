@@ -11,10 +11,14 @@ import {
   AIProvider,
   ClassificationResult,
   EmailForAI,
+  ProfileForAI,
+  ReplyInput,
+  ReplyResult,
 } from './ai-provider.interface';
 import { CLASSIFICATION_JSON_SCHEMA } from './classification.schema';
 import { ClassificationResultDto } from './dto/classification-result.dto';
 import { groundExtraction, keepJobDetailsOnly } from './extraction-grounding';
+import { validateReply } from './reply-validation';
 
 const MAX_BODY_CHARS = 8000;
 const MAX_ATTEMPTS = 2; // the first try, plus one retry
@@ -24,6 +28,8 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
   private readonly logger = new Logger(OllamaProvider.name);
   private systemPrompt = '';
   private promptVersion = '';
+  private replyPrompt = '';
+  private replyPromptVersion = '';
 
   constructor(
     private readonly config: ConfigService<EnvironmentVariables, true>,
@@ -38,13 +44,29 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
       join(__dirname, 'prompts', `${this.promptVersion}.md`),
       'utf8',
     );
+    this.replyPromptVersion = this.config.get('REPLY_PROMPT_VERSION', {
+      infer: true,
+    });
+    this.replyPrompt = await readFile(
+      join(__dirname, 'prompts', `${this.replyPromptVersion}.md`),
+      'utf8',
+    );
   }
 
   async classifyEmail(input: EmailForAI): Promise<ClassificationResult> {
     const startedAt = Date.now();
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const content = await this.chat(input);
+      const content = await this.chat(
+        [
+          { role: 'system', content: this.systemPrompt },
+          { role: 'user', content: this.buildUserMessage(input) },
+        ],
+        {
+          format: CLASSIFICATION_JSON_SCHEMA,
+          options: { temperature: 0, seed: 42, num_ctx: 8192 },
+        },
+      );
       const parsed = await this.parseAndValidate(content);
 
       if (parsed) {
@@ -75,9 +97,66 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
 
     throw new AiInvalidOutputException();
   }
+  async generateReply(input: ReplyInput): Promise<ReplyResult> {
+    const startedAt = Date.now();
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const content = await this.chat(
+        [
+          { role: 'system', content: this.replyPrompt },
+          { role: 'user', content: this.buildReplyUserMessage(input) },
+        ],
+        // No seed and a higher temperature, so regenerating gives a new draft.
+        { options: { temperature: 0.7, num_ctx: 8192 } },
+      );
+
+      const check = validateReply(content);
+      if (check.ok) {
+        return {
+          body: check.body,
+          modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
+          promptVersion: this.replyPromptVersion,
+          durationMs: Date.now() - startedAt,
+        };
+      }
+
+      // The problem is a short code, never the reply text.
+      this.logger.warn(
+        `Reply failed validation: ${check.problem} (attempt ${attempt}/${MAX_ATTEMPTS})`,
+      );
+    }
+
+    throw new AiInvalidOutputException();
+  }
+
+  /** Profile, then the email (as data, in <email> tags), then the tone. */
+  private buildReplyUserMessage(input: ReplyInput): string {
+    return (
+      `${this.formatProfile(input.profile)}\n\n` +
+      `${this.buildUserMessage(input.email)}\n\n` +
+      `Tone: ${input.tone}`
+    );
+  }
+
+  private formatProfile(p: ProfileForAI): string {
+    return (
+      `<profile>\n` +
+      `Name: ${p.fullName}\n` +
+      `Current title: ${p.currentTitle}\n` +
+      `Years of experience: ${p.yearsExperience}\n` +
+      `Summary: ${p.summary}\n` +
+      `Skills: ${p.skills.join(', ')}\n` +
+      `Preferred titles: ${p.preferredTitles.join(', ')}\n` +
+      `Preferred locations: ${p.preferredLocations.join(', ')}\n` +
+      `</profile>`
+    );
+  }
 
   /** Sends one request to Ollama and returns the text of its reply. */
-  private async chat(email: EmailForAI): Promise<string> {
+  private async chat(
+    messages: { role: 'system' | 'user'; content: string }[],
+    extra: Record<string, unknown>,
+  ): Promise<string> {
     const baseUrl = this.config
       .get('OLLAMA_BASE_URL', { infer: true })
       .replace(/\/+$/, '');
@@ -93,12 +172,8 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
           model: this.config.get('OLLAMA_MODEL', { infer: true }),
           stream: false,
           think: false,
-          format: CLASSIFICATION_JSON_SCHEMA,
-          options: { temperature: 0, seed: 42, num_ctx: 8192 },
-          messages: [
-            { role: 'system', content: this.systemPrompt },
-            { role: 'user', content: this.buildUserMessage(email) },
-          ],
+          messages,
+          ...extra,
         }),
       });
       if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}`);

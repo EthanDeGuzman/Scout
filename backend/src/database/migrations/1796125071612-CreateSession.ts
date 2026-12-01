@@ -10,11 +10,12 @@ export class CreateSession1796125071612 implements MigrationInterface {
             CONSTRAINT session_pkey PRIMARY KEY (sid)
         )
     `);
-  }
-
-  public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `CREATE INDEX idx_session_expire ON session (expire)`,
     );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE session`);
   }
 }

@@ -24,6 +24,12 @@ export interface MailPage {
   deltaLink: string | null;
 }
 
+/** An email's id and read flag, as Outlook has them now. */
+export interface MailState {
+  graphMessageId: string;
+  isRead: boolean;
+}
+
 export interface FetchPageOptions {
   /** Oldest message to fetch. Only used when `cursor` is null (a full sync). */
   since: Date;
@@ -38,6 +44,16 @@ export interface MailSource {
     cursor: string | null,
     options: FetchPageOptions,
   ): Promise<MailPage>;
+
+  /**
+   * Every Inbox message received since `since`, with only its read flag. Delta
+   * can miss read-state changes, so Scout compares against this list.
+   */
+  listStates(
+    tokens: GraphTokenSource,
+    since: Date,
+    clientRequestId: string,
+  ): Promise<MailState[]>;
 }
 
 export const MAIL_SOURCE = Symbol('MAIL_SOURCE');

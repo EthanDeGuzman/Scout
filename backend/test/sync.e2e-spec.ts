@@ -83,6 +83,7 @@ describe('Sync (e2e)', () => {
   let clockOffset = 0;
   const fake = createFakeMicrosoft();
   const fetchPage = jest.fn();
+  const listStates = jest.fn();
   const classifyEmail = jest.fn();
 
   /** Moves the clock the service sees forward, to get past the 10 second cooldown. */
@@ -182,7 +183,7 @@ describe('Sync (e2e)', () => {
         fake
           .override(builder)
           .overrideProvider(MAIL_SOURCE)
-          .useValue({ fetchPage })
+          .useValue({ fetchPage, listStates })
           .overrideProvider(AI_PROVIDER)
           .useValue({ classifyEmail }),
     });
@@ -204,6 +205,15 @@ describe('Sync (e2e)', () => {
   beforeEach(async () => {
     await resetData();
     fetchPage.mockReset().mockResolvedValue(page());
+    // By default Outlook agrees with the database, so the reconcile changes nothing.
+    listStates.mockReset().mockImplementation(async () => {
+      const rows: { graph_message_id: string; is_read: boolean }[] =
+        await dataSource.query(`SELECT graph_message_id, is_read FROM emails`);
+      return rows.map((r) => ({
+        graphMessageId: r.graph_message_id,
+        isRead: r.is_read,
+      }));
+    });
     classifyEmail.mockReset().mockResolvedValue(aiResult);
   });
 
@@ -723,6 +733,95 @@ describe('Sync (e2e)', () => {
       await new Promise((r) => setTimeout(r, 100));
 
       expect(fetchPage).not.toHaveBeenCalled();
+    });
+  });
+  describe('reconcile', () => {
+    const recent = () =>
+      new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const readFlag = async (id: string) => {
+      const [row]: { is_read: boolean; processing_status: string }[] =
+        await dataSource.query(
+          `SELECT is_read, processing_status FROM emails WHERE graph_message_id = $1`,
+          [id],
+        );
+      return row;
+    };
+
+    it('fixes a read flag that delta missed and leaves processing_status alone', async () => {
+      fetchPage.mockResolvedValue(
+        page({ messages: [{ ...message('r1'), receivedAt: recent() }] }),
+      );
+      await syncAndWait();
+      await dataSource.query(
+        `UPDATE emails SET processing_status = 'CLASSIFIED' WHERE graph_message_id = 'r1'`,
+      );
+
+      fetchPage.mockResolvedValue(page({ deltaLink: DELTA_2 })); // delta reports nothing
+      listStates.mockResolvedValue([{ graphMessageId: 'r1', isRead: true }]);
+      await syncAndWait();
+
+      expect(await readFlag('r1')).toEqual({
+        is_read: true,
+        processing_status: 'CLASSIFIED',
+      });
+    });
+
+    it('removes an email in the window that Outlook no longer lists', async () => {
+      fetchPage.mockResolvedValue(
+        page({
+          messages: [
+            { ...message('gone'), receivedAt: recent() },
+            { ...message('kept'), receivedAt: recent() },
+          ],
+        }),
+      );
+      await syncAndWait();
+
+      listStates.mockResolvedValue([{ graphMessageId: 'kept', isRead: false }]);
+      await syncAndWait();
+
+      expect((await emailRows()).map((r) => r.graph_message_id)).toEqual([
+        'kept',
+      ]);
+    });
+
+    it('never removes an email older than the lookback window', async () => {
+      fetchPage.mockResolvedValue(
+        page({
+          messages: [{ ...message('old'), receivedAt: '2020-01-01T00:00:00Z' }],
+        }),
+      );
+      await syncAndWait();
+
+      listStates.mockResolvedValue([]);
+      await syncAndWait();
+
+      expect((await emailRows()).map((r) => r.graph_message_id)).toEqual([
+        'old',
+      ]);
+    });
+
+    it("only changes the signed-in user's emails", async () => {
+      const other = request.agent(app.getHttpServer());
+      await signIn(other, fake, OTHER);
+      await dataSource.query(
+        `INSERT INTO emails (user_id, graph_message_id, subject, sender_address, body_text, received_at, is_read)
+         VALUES ($1, 'theirs', 's', 'a@b.c', 'b', now(), false)`,
+        [otherUserId],
+      );
+
+      listStates.mockResolvedValue([]);
+      await syncAndWait();
+
+      expect((await emailRows(otherUserId)).length).toBe(1);
+    });
+
+    it('still finishes the sync when the list call fails', async () => {
+      listStates.mockRejectedValue(new Error('boom'));
+
+      const result = await syncAndWait();
+
+      expect(result.status).toBe('SUCCESS');
     });
   });
 });

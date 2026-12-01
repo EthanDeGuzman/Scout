@@ -5,7 +5,10 @@ import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { EmailListItemDto } from './dto/list-emails-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { LATEST_CLASSIFICATION } from '../../database/latest-classification';
-import { MailMessage } from '../../integrations/microsoft-graph/mail-source';
+import {
+  MailMessage,
+  MailState,
+} from '../../integrations/microsoft-graph/mail-source';
 
 @Injectable()
 export class EmailsRepository {
@@ -128,6 +131,43 @@ export class EmailsRepository {
       }
     });
     return { created, updated: messages.length - created };
+  }
+
+  /**
+   * Makes the emails received since `since` match Outlook's current list: fixes
+   * read flags that differ and deletes emails Outlook no longer has. Older
+   * emails and processing_status are left alone.
+   */
+  async reconcileSynced(
+    userId: string,
+    since: Date,
+    states: MailState[],
+  ): Promise<{ updated: number; removed: number }> {
+    return this.dataSource.transaction(async (manager) => {
+      const updated: unknown[] = await manager.query(
+        `UPDATE emails e
+            SET is_read = s.is_read, updated_at = now()
+           FROM unnest($2::text[], $3::boolean[]) AS s(graph_message_id, is_read)
+          WHERE e.user_id = $1
+            AND e.graph_message_id = s.graph_message_id
+            AND e.is_read <> s.is_read
+         RETURNING 1`,
+        [
+          userId,
+          states.map((s) => s.graphMessageId),
+          states.map((s) => s.isRead),
+        ],
+      );
+      const removed: unknown[] = await manager.query(
+        `DELETE FROM emails
+          WHERE user_id = $1
+            AND received_at >= $2
+            AND NOT (graph_message_id = ANY($3::text[]))
+         RETURNING 1`,
+        [userId, since, states.map((s) => s.graphMessageId)],
+      );
+      return { updated: updated.length, removed: removed.length };
+    });
   }
 
   /** Deletes emails Outlook says are gone. Cascades to their classifications and drafts. */

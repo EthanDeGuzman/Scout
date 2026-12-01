@@ -139,9 +139,10 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     const clientRequestId = randomUUID(); // ties this sync's Graph calls together
     try {
       const result = await this.syncInbox(userId, deltaLink, clientRequestId);
+      const fixed = await this.reconcile(userId, clientRequestId);
       await this.repository.markSuccess(userId, result.deltaLink);
       this.logger.log(
-        `Sync finished: ${result.created} new, ${result.updated} updated, ${result.removed} removed (client-request-id ${clientRequestId})`,
+        `Sync finished: ${result.created} new, ${result.updated} updated, ${result.removed} removed; reconcile fixed ${fixed.updated} read flags and removed ${fixed.removed} (client-request-id ${clientRequestId})`,
       );
       this.events.emit(
         EMAILS_SYNCED,
@@ -159,6 +160,34 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
       }
     } finally {
       this.running.delete(userId);
+    }
+  }
+
+  /**
+   * Graph's delta did not report read-state changes for a personal account, so
+   * after each sync we compare the lookback window with Outlook's current list.
+   * A failure here is logged and retried next sync: the delta result still stands.
+   */
+  private async reconcile(
+    userId: string,
+    clientRequestId: string,
+  ): Promise<{ updated: number; removed: number }> {
+    try {
+      const lookbackDays = this.config.get('SYNC_LOOKBACK_DAYS', {
+        infer: true,
+      });
+      const since = new Date(Date.now() - lookbackDays * DAY_MS);
+      const states = await this.mail.listStates(
+        this.msal.forUser(userId),
+        since,
+        clientRequestId,
+      );
+      return await this.emails.reconcileSynced(userId, since, states);
+    } catch (error) {
+      this.logger.warn(
+        `Reconcile skipped (client-request-id ${clientRequestId}): ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      return { updated: 0, removed: 0 };
     }
   }
 
@@ -208,6 +237,10 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
         since,
         clientRequestId,
       });
+
+      this.logger.debug(
+        `${startLink === null ? 'Full' : 'Delta'} sync page ${page}: ${batch.messages.length} messages, ${batch.removedIds.length} removed, ${batch.nextLink ? 'more pages to come' : 'last page'}`,
+      );
 
       // Removals first: if a page lists the same id both ways, keeping the email
       // is the safer mistake.

@@ -70,10 +70,15 @@ describe('SyncService', () => {
     clearDeltaLink: jest.fn(),
     resetInterrupted: jest.fn(),
   };
-  const emails = { saveSynced: jest.fn(), removeSynced: jest.fn() };
+  const emails = {
+    saveSynced: jest.fn(),
+    removeSynced: jest.fn(),
+    reconcileSynced: jest.fn(),
+  };
   const accounts = { find: jest.fn(), findConnectedUserIds: jest.fn() };
   const forUser = jest.fn();
   const fetchPage = jest.fn();
+  const listStates = jest.fn();
   const emit = jest.fn();
   const scheduler = {
     addInterval: jest.fn(),
@@ -86,6 +91,7 @@ describe('SyncService', () => {
   let service: SyncService;
   let warn: jest.SpyInstance;
   let errorLog: jest.SpyInstance;
+  let debug: jest.SpyInstance;
 
   const build = () =>
     new SyncService(
@@ -93,7 +99,7 @@ describe('SyncService', () => {
       emails as unknown as EmailsService,
       accounts as unknown as MicrosoftAccountsRepository,
       { forUser } as unknown as MsalService,
-      { fetchPage },
+      { fetchPage, listStates },
       {
         get: (key: string) => settings[key],
       } as unknown as ConfigService<EnvironmentVariables, true>,
@@ -118,6 +124,7 @@ describe('SyncService', () => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     errorLog = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    debug = jest.spyOn(Logger.prototype, 'debug').mockImplementation();
 
     now = NOW;
     jest.spyOn(Date, 'now').mockImplementation(() => now);
@@ -139,10 +146,76 @@ describe('SyncService', () => {
     fetchPage.mockResolvedValue(page());
     emails.saveSynced.mockResolvedValue({ created: 0, updated: 0 });
     emails.removeSynced.mockResolvedValue(0);
+    listStates.mockResolvedValue([]);
+    emails.reconcileSynced.mockResolvedValue({ updated: 0, removed: 0 });
     service = build();
   });
 
   afterEach(() => jest.restoreAllMocks());
+
+  describe('reconcile after the delta pull', () => {
+    it("lists Outlook's current states for the lookback window and saves the diff", async () => {
+      const states = [{ graphMessageId: 'a', isRead: true }];
+      listStates.mockResolvedValue(states);
+
+      await syncAndWait();
+
+      const since = new Date(NOW - 30 * 24 * 60 * 60 * 1000);
+      expect(listStates).toHaveBeenCalledTimes(1);
+      expect(listStates.mock.calls[0]).toEqual([
+        tokens,
+        since,
+        expect.any(String),
+      ]);
+      expect(emails.reconcileSynced).toHaveBeenCalledWith(USER, since, states);
+    });
+
+    it('runs after the delta pull, not before', async () => {
+      const order: string[] = [];
+      fetchPage.mockImplementation(() => {
+        order.push('delta');
+        return Promise.resolve(page());
+      });
+      listStates.mockImplementation(() => {
+        order.push('states');
+        return Promise.resolve([]);
+      });
+
+      await syncAndWait();
+
+      expect(order).toEqual(['delta', 'states']);
+    });
+
+    it('does not fail the sync when the list call fails', async () => {
+      listStates.mockRejectedValue(new Error('boom'));
+
+      await syncAndWait();
+
+      expect(repository.markSuccess).toHaveBeenCalledTimes(1);
+      expect(repository.markFailed).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Reconcile skipped'),
+      );
+    });
+
+    it('does not fail the sync when saving the diff fails', async () => {
+      emails.reconcileSynced.mockRejectedValue(new Error('db down'));
+
+      await syncAndWait();
+
+      expect(repository.markSuccess).toHaveBeenCalledTimes(1);
+      expect(repository.markFailed).not.toHaveBeenCalled();
+    });
+
+    it('does not run when the delta pull fails', async () => {
+      fetchPage.mockRejectedValue(new Error('boom'));
+
+      await syncAndWait();
+
+      expect(listStates).not.toHaveBeenCalled();
+      expect(repository.markFailed).toHaveBeenCalledTimes(1);
+    });
+  });
 
   describe('a full first sync', () => {
     it('starts without a delta link and asks for the lookback window only', async () => {
@@ -208,6 +281,39 @@ describe('SyncService', () => {
 
       expect(callArgs(0)[1]).toBe(DELTA_LINK);
       expect(repository.markSuccess).toHaveBeenCalledWith(USER, NEW_DELTA_LINK);
+    });
+  });
+
+  describe('logging', () => {
+    it('logs each page as a full or a delta sync, with counts only', async () => {
+      fetchPage
+        .mockResolvedValueOnce(
+          page({
+            messages: [message('a')],
+            nextLink: NEXT_LINK,
+            deltaLink: null,
+          }),
+        )
+        .mockResolvedValueOnce(page({ removedIds: ['x'] }));
+
+      await syncAndWait();
+
+      expect(debug).toHaveBeenCalledWith(
+        'Full sync page 1: 1 messages, 0 removed, more pages to come',
+      );
+      expect(debug).toHaveBeenCalledWith(
+        'Full sync page 2: 0 messages, 1 removed, last page',
+      );
+    });
+
+    it('says Delta when a saved link is used', async () => {
+      repository.tryStart.mockResolvedValue({ deltaLink: DELTA_LINK });
+
+      await syncAndWait();
+
+      expect(debug).toHaveBeenCalledWith(
+        'Delta sync page 1: 0 messages, 0 removed, last page',
+      );
     });
   });
 

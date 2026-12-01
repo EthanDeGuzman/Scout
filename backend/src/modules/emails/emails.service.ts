@@ -3,7 +3,10 @@ import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { ListEmailsResponseDto } from './dto/list-emails-response.dto';
 import { EmailsRepository } from './emails.repository';
-import { MailMessage } from '../../integrations/microsoft-graph/mail-source';
+import {
+  MailMessage,
+  MailState,
+} from '../../integrations/microsoft-graph/mail-source';
 
 @Injectable()
 export class EmailsService {
@@ -30,6 +33,14 @@ export class EmailsService {
     if (messages.length === 0)
       return Promise.resolve({ created: 0, updated: 0 });
     return this.repo.upsertSynced(userId, messages);
+  }
+
+  reconcileSynced(
+    userId: string,
+    since: Date,
+    states: MailState[],
+  ): Promise<{ updated: number; removed: number }> {
+    return this.repo.reconcileSynced(userId, since, states);
   }
 
   removeSynced(userId: string, graphMessageIds: string[]): Promise<number> {

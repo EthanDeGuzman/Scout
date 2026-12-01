@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { GraphClient } from '../../../../src/integrations/microsoft-graph/graph-client';
 import { GraphMailService } from '../../../../src/integrations/microsoft-graph/graph-mail.service';
 import { GraphTokenSource } from '../../../../src/integrations/microsoft-graph/graph-token-source';
@@ -35,8 +36,11 @@ describe('GraphMailService', () => {
       { headers: Record<string, string>; clientRequestId: string },
     ];
 
+  let warn: jest.SpyInstance;
+
   beforeEach(() => {
     jest.resetAllMocks();
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     request.mockResolvedValue({ value: [] });
     service = new GraphMailService({ request } as unknown as GraphClient);
   });
@@ -272,5 +276,122 @@ describe('GraphMailService', () => {
     await expect(service.fetchPage(tokens, null, options)).rejects.toBe(
       failure,
     );
+  });
+
+  describe('cleaning the body', () => {
+    it('removes invisible padding and tidies spaces, but keeps the text and links', async () => {
+      request.mockResolvedValue({
+        value: [
+          graphMessage({
+            body: {
+              content:
+                'Rates change\u200C \u200B\u00AD\u034F\uFEFF   \r\n\r\n\r\n\r\nSee <https://c.example/x>',
+            },
+          }),
+        ],
+      });
+
+      const [message] = (await service.fetchPage(tokens, null, options))
+        .messages;
+
+      expect(message.bodyText).toBe(
+        'Rates change\n\nSee <https://c.example/x>',
+      );
+    });
+
+    it('leaves the subject as Graph sent it', async () => {
+      request.mockResolvedValue({
+        value: [graphMessage({ subject: 'Sale\u200B  now' })],
+      });
+
+      const [message] = (await service.fetchPage(tokens, null, options))
+        .messages;
+
+      expect(message.subject).toBe('Sale\u200B  now'); // only NUL is removed
+    });
+  });
+
+  describe('logging', () => {
+    it('warns, with counts only, about entries it had to skip', async () => {
+      request.mockResolvedValue({
+        value: [
+          graphMessage({
+            id: 'x',
+            subject: 'Private subject',
+            receivedDateTime: undefined,
+          }),
+        ],
+      });
+
+      await service.fetchPage(tokens, null, options);
+
+      expect(warn).toHaveBeenCalledWith(
+        '1 entries had no received date and were skipped',
+      );
+      expect(warn.mock.calls.flat().join('\n')).not.toContain(
+        'Private subject',
+      );
+    });
+
+    it('stays quiet when nothing was skipped', async () => {
+      request.mockResolvedValue({ value: [graphMessage()] });
+
+      await service.fetchPage(tokens, null, options);
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listStates', () => {
+    it('asks for id and isRead of the Inbox since the date, with immutable ids', async () => {
+      await service.listStates(tokens, since, 'sync-1');
+
+      const [, url, opts] = call();
+      const parsed = new URL(`https://graph.microsoft.com/v1.0${url}`);
+      expect(parsed.pathname).toBe('/v1.0/me/mailFolders/inbox/messages');
+      expect(parsed.searchParams.get('$select')).toBe('id,isRead');
+      expect(parsed.searchParams.get('$filter')).toBe(
+        'receivedDateTime ge 2026-01-01T00:00:00.000Z',
+      );
+      expect(opts.headers.Prefer).toContain('IdType="ImmutableId"');
+      expect(opts.clientRequestId).toBe('sync-1');
+    });
+
+    it('returns ids and read flags, following nextLinks', async () => {
+      const next = 'https://graph.microsoft.com/v1.0/me/next?$skiptoken=2';
+      request
+        .mockResolvedValueOnce({
+          value: [{ id: 'a', isRead: true }],
+          '@odata.nextLink': next,
+        })
+        .mockResolvedValueOnce({ value: [{ id: 'b', isRead: false }] });
+
+      const states = await service.listStates(tokens, since, 'sync-1');
+
+      expect(states).toEqual([
+        { graphMessageId: 'a', isRead: true },
+        { graphMessageId: 'b', isRead: false },
+      ]);
+      expect(call(1)[1]).toBe(next);
+    });
+
+    it('treats a missing isRead as unread', async () => {
+      request.mockResolvedValue({ value: [{ id: 'a' }] });
+
+      expect(await service.listStates(tokens, since, 'x')).toEqual([
+        { graphMessageId: 'a', isRead: false },
+      ]);
+    });
+
+    it('stops with an error instead of looping forever', async () => {
+      request.mockResolvedValue({
+        value: [],
+        '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/next',
+      });
+
+      await expect(service.listStates(tokens, since, 'x')).rejects.toThrow(
+        'more than 100 pages',
+      );
+    });
   });
 });

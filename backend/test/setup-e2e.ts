@@ -10,6 +10,13 @@ import { DataSource } from 'typeorm';
 export default async function globalSetup(): Promise<void> {
   process.env.NODE_ENV = 'test';
 
+  // Settings the tests rely on. Set before the file is read, so editing
+  // .env.test for a real Outlook run cannot break the suite. Test files that
+  // need Microsoft mode set it themselves (helpers/microsoft-env.ts).
+  process.env.AUTH_MODE = 'demo';
+  process.env.SYNC_LOOKBACK_DAYS = '30';
+  process.env.SYNC_INTERVAL_MINUTES = '0';
+
   // Same file ConfigModule reads in test mode. loadEnvFile never overrides
   // variables that are already set, so CI's DATABASE_URL wins.
   if (existsSync('.env.test')) process.loadEnvFile('.env.test');

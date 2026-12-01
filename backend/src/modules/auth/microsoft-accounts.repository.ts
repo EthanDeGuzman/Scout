@@ -77,4 +77,12 @@ export class MicrosoftAccountsRepository {
       [userId],
     );
   }
+
+  /** Users whose Outlook login works. Interval sync only visits these. */
+  async findConnectedUserIds(): Promise<string[]> {
+    const rows: { userId: string }[] = await this.dataSource.query(
+      `SELECT user_id AS "userId" FROM microsoft_accounts WHERE status = 'CONNECTED'`,
+    );
+    return rows.map((row) => row.userId);
+  }
 }

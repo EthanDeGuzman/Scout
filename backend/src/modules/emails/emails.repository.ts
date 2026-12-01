@@ -5,6 +5,7 @@ import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { EmailListItemDto } from './dto/list-emails-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { LATEST_CLASSIFICATION } from '../../database/latest-classification';
+import { MailMessage } from '../../integrations/microsoft-graph/mail-source';
 
 @Injectable()
 export class EmailsRepository {
@@ -80,5 +81,69 @@ export class EmailsRepository {
       );
     }
     return { where: conditions.join(' AND '), params };
+  }
+
+  /**
+   * Inserts new messages as PENDING and refreshes the ones we already have.
+   * processing_status is never touched on update, so a replayed page cannot
+   * re-queue a classified email.
+   */
+  async upsertSynced(
+    userId: string,
+    messages: MailMessage[],
+  ): Promise<{ created: number; updated: number }> {
+    let created = 0;
+    await this.dataSource.transaction(async (manager) => {
+      for (const m of messages) {
+        const rows: { inserted: boolean }[] = await manager.query(
+          `INSERT INTO emails
+             (user_id, graph_message_id, conversation_id, subject, sender_name,
+              sender_address, to_addresses, body_text, received_at, is_read)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           ON CONFLICT (user_id, graph_message_id) DO UPDATE
+              SET conversation_id = EXCLUDED.conversation_id,
+                  subject = EXCLUDED.subject,
+                  sender_name = EXCLUDED.sender_name,
+                  sender_address = EXCLUDED.sender_address,
+                  to_addresses = EXCLUDED.to_addresses,
+                  body_text = EXCLUDED.body_text,
+                  received_at = EXCLUDED.received_at,
+                  is_read = EXCLUDED.is_read,
+                  updated_at = now()
+           RETURNING (xmax = 0) AS inserted`,
+          [
+            userId,
+            m.graphMessageId,
+            m.conversationId,
+            m.subject,
+            m.senderName,
+            m.senderAddress,
+            m.toAddresses,
+            m.bodyText,
+            m.receivedAt,
+            m.isRead,
+          ],
+        );
+        if (rows[0].inserted) created++;
+      }
+    });
+    return { created, updated: messages.length - created };
+  }
+
+  /** Deletes emails Outlook says are gone. Cascades to their classifications and drafts. */
+  async deleteSynced(
+    userId: string,
+    graphMessageIds: string[],
+  ): Promise<number> {
+    const rows: { count: number }[] = await this.dataSource.query(
+      `WITH deleted AS (
+         DELETE FROM emails
+          WHERE user_id = $1 AND graph_message_id = ANY($2)
+         RETURNING 1
+       )
+       SELECT count(*)::int AS count FROM deleted`,
+      [userId, graphMessageIds],
+    );
+    return rows[0].count;
   }
 }

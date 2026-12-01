@@ -3,6 +3,7 @@ import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { ListEmailsResponseDto } from './dto/list-emails-response.dto';
 import { EmailsRepository } from './emails.repository';
+import { MailMessage } from '../../integrations/microsoft-graph/mail-source';
 
 @Injectable()
 export class EmailsService {
@@ -20,5 +21,19 @@ export class EmailsService {
     const email = await this.repo.findById(userId, id);
     if (!email) throw new NotFoundException('Email not found');
     return email;
+  }
+
+  saveSynced(
+    userId: string,
+    messages: MailMessage[],
+  ): Promise<{ created: number; updated: number }> {
+    if (messages.length === 0)
+      return Promise.resolve({ created: 0, updated: 0 });
+    return this.repo.upsertSynced(userId, messages);
+  }
+
+  removeSynced(userId: string, graphMessageIds: string[]): Promise<number> {
+    if (graphMessageIds.length === 0) return Promise.resolve(0);
+    return this.repo.deleteSynced(userId, graphMessageIds);
   }
 }

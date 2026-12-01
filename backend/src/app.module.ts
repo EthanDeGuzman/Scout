@@ -13,6 +13,9 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { DraftsModule } from './modules/drafts/drafts.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
+import { SyncModule } from './modules/sync/sync.module';
 
 @Module({
   imports: [
@@ -30,6 +33,9 @@ import { AuthModule } from './modules/auth/auth.module';
     ProfileModule,
     DraftsModule,
     AuthModule,
+    EventEmitterModule.forRoot(),
+    ScheduleModule.forRoot(),
+    SyncModule,
   ],
 
   providers: [

@@ -54,6 +54,17 @@ export interface MailSource {
     since: Date,
     clientRequestId: string,
   ): Promise<MailState[]>;
+
+  /**
+   * Of these ids, the ones that are really gone from the Inbox (deleted or
+   * moved). A paged list can skip a message that still exists, so a missing id
+   * is only a suspect until Graph confirms it.
+   */
+  confirmGone(
+    tokens: GraphTokenSource,
+    graphMessageIds: string[],
+    clientRequestId: string,
+  ): Promise<string[]>;
 }
 
 export const MAIL_SOURCE = Symbol('MAIL_SOURCE');

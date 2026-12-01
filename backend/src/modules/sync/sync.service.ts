@@ -33,6 +33,8 @@ import type { MailSource } from '../../integrations/microsoft-graph/mail-source'
 const INTERVAL_NAME = 'inbox-sync';
 const REQUEST_COOLDOWN_MS = 10_000;
 const MAX_PAGES = 500;
+/** Most missing emails the reconcile asks Graph about in one sync. */
+const MAX_CONFIRMATIONS = 50;
 /** Graph returns at most this many messages for a filtered delta query. */
 const FILTERED_DELTA_CAP = 5000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -172,23 +174,43 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     userId: string,
     clientRequestId: string,
   ): Promise<{ updated: number; removed: number }> {
+    const fixed = { updated: 0, removed: 0 };
     try {
       const lookbackDays = this.config.get('SYNC_LOOKBACK_DAYS', {
         infer: true,
       });
       const since = new Date(Date.now() - lookbackDays * DAY_MS);
-      const states = await this.mail.listStates(
-        this.msal.forUser(userId),
+      const tokens = this.msal.forUser(userId);
+      const states = await this.mail.listStates(tokens, since, clientRequestId);
+
+      fixed.updated = await this.emails.updateReadFlags(userId, states);
+
+      // A paged list can skip a message that still exists, so a missing email
+      // is only a suspect. Graph confirms each one before we delete anything.
+      const missing = await this.emails.findMissing(
+        userId,
         since,
-        clientRequestId,
+        states.map((s) => s.graphMessageId),
       );
-      return await this.emails.reconcileSynced(userId, since, states);
+      if (missing.length > MAX_CONFIRMATIONS) {
+        this.logger.warn(
+          `${missing.length} emails are missing from Outlook's list. Checking ${MAX_CONFIRMATIONS} now, the rest next sync`,
+        );
+      }
+      if (missing.length > 0) {
+        const gone = await this.mail.confirmGone(
+          tokens,
+          missing.slice(0, MAX_CONFIRMATIONS),
+          clientRequestId,
+        );
+        fixed.removed = await this.emails.removeSynced(userId, gone);
+      }
     } catch (error) {
       this.logger.warn(
-        `Reconcile skipped (client-request-id ${clientRequestId}): ${error instanceof Error ? error.message : 'unknown error'}`,
+        `Reconcile stopped early (client-request-id ${clientRequestId}): ${error instanceof Error ? error.message : 'unknown error'}`,
       );
-      return { updated: 0, removed: 0 };
     }
+    return fixed;
   }
 
   /** Delta sync. If Graph says the saved link expired, start over with a full sync. */

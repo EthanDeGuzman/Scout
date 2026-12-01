@@ -14,6 +14,7 @@ import {
   MailMessage,
   MailPage,
 } from '../src/integrations/microsoft-graph/mail-source';
+import { MicrosoftAccountsRepository } from '../src/modules/auth/microsoft-accounts.repository';
 import { EmailsRepository } from '../src/modules/emails/emails.repository';
 import { EmailCategory } from '../src/modules/emails/email-category.enum';
 import { createTestApp } from './helpers/create-test-app';
@@ -85,6 +86,7 @@ describe('Sync (e2e)', () => {
   const fake = createFakeMicrosoft();
   const fetchPage = jest.fn();
   const listStates = jest.fn();
+  const confirmGone = jest.fn();
   const classifyEmail = jest.fn();
 
   /** Moves the clock the service sees forward, to get past the 10 second cooldown. */
@@ -184,7 +186,7 @@ describe('Sync (e2e)', () => {
         fake
           .override(builder)
           .overrideProvider(MAIL_SOURCE)
-          .useValue({ fetchPage, listStates })
+          .useValue({ fetchPage, listStates, confirmGone })
           .overrideProvider(AI_PROVIDER)
           .useValue({ classifyEmail }),
     });
@@ -215,6 +217,10 @@ describe('Sync (e2e)', () => {
         isRead: r.is_read,
       }));
     });
+    // By default Graph confirms every suspect is gone.
+    confirmGone
+      .mockReset()
+      .mockImplementation((_t: unknown, ids: string[]) => Promise.resolve(ids));
     classifyEmail.mockReset().mockResolvedValue(aiResult);
   });
 
@@ -736,6 +742,35 @@ describe('Sync (e2e)', () => {
       expect(fetchPage).not.toHaveBeenCalled();
     });
   });
+  describe('switching Microsoft account on an existing user', () => {
+    const cache = '{"cache":"x"}';
+
+    it('clears the delta link, because it belongs to the old mailbox', async () => {
+      await syncAndWait();
+      expect(await deltaLink()).toBe(DELTA_1);
+
+      await app
+        .get(MicrosoftAccountsRepository)
+        .upsert(userId, 'a-different-home-account', cache);
+
+      expect(await deltaLink()).toBeNull();
+    });
+
+    it('keeps the delta link when the same account reconnects', async () => {
+      await syncAndWait();
+      const [row]: { home_account_id: string }[] = await dataSource.query(
+        `SELECT home_account_id FROM microsoft_accounts WHERE user_id = $1`,
+        [userId],
+      );
+
+      await app
+        .get(MicrosoftAccountsRepository)
+        .upsert(userId, row.home_account_id, cache);
+
+      expect(await deltaLink()).toBe(DELTA_1);
+    });
+  });
+
   describe('reconcile', () => {
     const recent = () =>
       new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -825,7 +860,30 @@ describe('Sync (e2e)', () => {
       expect(result.status).toBe('SUCCESS');
     });
 
-    it('reports how many it changed, and zero when nothing differs', async () => {
+    it('keeps an email that Graph says still exists, even if the list skipped it', async () => {
+      fetchPage.mockResolvedValue(
+        page({
+          messages: [
+            { ...message('skipped'), receivedAt: recent() },
+            { ...message('listed'), receivedAt: recent() },
+          ],
+        }),
+      );
+      await syncAndWait();
+
+      listStates.mockResolvedValue([
+        { graphMessageId: 'listed', isRead: false },
+      ]);
+      confirmGone.mockResolvedValue([]); // Graph: "skipped" is still in the Inbox
+      await syncAndWait();
+
+      expect((await emailRows()).map((r) => r.graph_message_id)).toEqual([
+        'listed',
+        'skipped',
+      ]);
+    });
+
+    it('counts changes: zero when nothing differs', async () => {
       fetchPage.mockResolvedValue(
         page({
           messages: [
@@ -835,20 +893,23 @@ describe('Sync (e2e)', () => {
         }),
       );
       await syncAndWait();
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000 * 30);
       const repository = app.get(EmailsRepository);
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
       expect(
-        await repository.reconcileSynced(userId, since, [
+        await repository.updateReadFlags(userId, [
           { graphMessageId: 'c1', isRead: false },
           { graphMessageId: 'c2', isRead: false },
         ]),
-      ).toEqual({ updated: 0, removed: 0 });
+      ).toBe(0);
       expect(
-        await repository.reconcileSynced(userId, since, [
+        await repository.updateReadFlags(userId, [
           { graphMessageId: 'c1', isRead: true },
         ]),
-      ).toEqual({ updated: 1, removed: 1 });
+      ).toBe(1);
+      expect(await repository.findMissing(userId, since, ['c1'])).toEqual([
+        'c2',
+      ]);
     });
   });
 });

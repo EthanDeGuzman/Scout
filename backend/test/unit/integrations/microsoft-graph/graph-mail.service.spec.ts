@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { GraphRequestError } from '../../../../src/integrations/microsoft-graph/graph-request.error';
 import { GraphClient } from '../../../../src/integrations/microsoft-graph/graph-client';
 import { GraphMailService } from '../../../../src/integrations/microsoft-graph/graph-mail.service';
 import { GraphTokenSource } from '../../../../src/integrations/microsoft-graph/graph-token-source';
@@ -392,6 +393,60 @@ describe('GraphMailService', () => {
       await expect(service.listStates(tokens, since, 'x')).rejects.toThrow(
         'more than 100 pages',
       );
+    });
+  });
+
+  describe('confirmGone', () => {
+    it('does nothing for an empty list', async () => {
+      expect(await service.confirmGone(tokens, [], 'x')).toEqual([]);
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it('reports an email gone when Graph says 404', async () => {
+      request
+        .mockResolvedValueOnce({ id: 'inbox-1' })
+        .mockRejectedValueOnce(
+          new GraphRequestError(404, 'ErrorItemNotFound', 'r', 'c'),
+        );
+
+      expect(await service.confirmGone(tokens, ['a'], 'x')).toEqual(['a']);
+    });
+
+    it('reports an email gone when it moved to another folder', async () => {
+      request
+        .mockResolvedValueOnce({ id: 'inbox-1' })
+        .mockResolvedValueOnce({ parentFolderId: 'archive-9' });
+
+      expect(await service.confirmGone(tokens, ['a'], 'x')).toEqual(['a']);
+    });
+
+    it('keeps an email that is still in the Inbox', async () => {
+      request
+        .mockResolvedValueOnce({ id: 'inbox-1' })
+        .mockResolvedValueOnce({ parentFolderId: 'inbox-1' });
+
+      expect(await service.confirmGone(tokens, ['a'], 'x')).toEqual([]);
+    });
+
+    it('asks for the message by its encoded id, with immutable ids', async () => {
+      request
+        .mockResolvedValueOnce({ id: 'inbox-1' })
+        .mockResolvedValueOnce({ parentFolderId: 'inbox-1' });
+
+      await service.confirmGone(tokens, ['a/b+c='], 'sync-1');
+
+      const [, url, opts] = call(1);
+      expect(url).toBe('/me/messages/a%2Fb%2Bc%3D?$select=parentFolderId');
+      expect(opts.headers.Prefer).toContain('IdType="ImmutableId"');
+      expect(opts.clientRequestId).toBe('sync-1');
+    });
+
+    it('passes other errors up, so nothing is deleted on a guess', async () => {
+      request
+        .mockResolvedValueOnce({ id: 'inbox-1' })
+        .mockRejectedValueOnce(new GraphRequestError(503, null, 'r', 'c'));
+
+      await expect(service.confirmGone(tokens, ['a'], 'x')).rejects.toThrow();
     });
   });
 });

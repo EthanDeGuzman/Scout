@@ -15,6 +15,15 @@ const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * the filter and pipe live in AppModule). Shared by main.ts and the e2e
  * tests so the two can't drift apart.
  */
+/**
+ * Secure cookies only travel over https. In production behind https that is
+ * what we want. Production over plain http (running locally) would drop the
+ * cookie and break login, so the redirect URI decides.
+ */
+export function isSecureCookie(nodeEnv: NodeEnv, redirectUri: string): boolean {
+  return nodeEnv === NodeEnv.PRODUCTION && redirectUri.startsWith('https://');
+}
+
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('api/v1');
 
@@ -39,7 +48,10 @@ export function configureApp(app: INestApplication): void {
       cookie: {
         httpOnly: true,
         sameSite: 'lax',
-        secure: config.get('NODE_ENV', { infer: true }) === NodeEnv.PRODUCTION,
+        secure: isSecureCookie(
+          config.get('NODE_ENV', { infer: true }),
+          config.get('MS_REDIRECT_URI', { infer: true }),
+        ),
         maxAge: SESSION_MAX_AGE_MS,
       },
     }),

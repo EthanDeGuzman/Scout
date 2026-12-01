@@ -133,44 +133,42 @@ export class EmailsRepository {
     return { created, updated: messages.length - created };
   }
 
-  /**
-   * Makes the emails received since `since` match Outlook's current list: fixes
-   * read flags that differ and deletes emails Outlook no longer has. Older
-   * emails and processing_status are left alone.
-   */
-  async reconcileSynced(
+  /** Sets is_read to Outlook's value where it differs. Returns how many changed. */
+  async updateReadFlags(userId: string, states: MailState[]): Promise<number> {
+    const rows: { count: number }[] = await this.dataSource.query(
+      `WITH changed AS (
+         UPDATE emails e
+            SET is_read = s.is_read, updated_at = now()
+           FROM unnest($2::text[], $3::boolean[]) AS s(graph_message_id, is_read)
+          WHERE e.user_id = $1
+            AND e.graph_message_id = s.graph_message_id
+            AND e.is_read <> s.is_read
+         RETURNING 1
+       )
+       SELECT count(*)::int AS count FROM changed`,
+      [
+        userId,
+        states.map((s) => s.graphMessageId),
+        states.map((s) => s.isRead),
+      ],
+    );
+    return rows[0].count;
+  }
+
+  /** Ids of emails received since `since` that are not in `listedIds`. */
+  async findMissing(
     userId: string,
     since: Date,
-    states: MailState[],
-  ): Promise<{ updated: number; removed: number }> {
-    return this.dataSource.transaction(async (manager) => {
-      const ids = states.map((s) => s.graphMessageId);
-      const updated: { count: number }[] = await manager.query(
-        `WITH changed AS (
-           UPDATE emails e
-              SET is_read = s.is_read, updated_at = now()
-             FROM unnest($2::text[], $3::boolean[]) AS s(graph_message_id, is_read)
-            WHERE e.user_id = $1
-              AND e.graph_message_id = s.graph_message_id
-              AND e.is_read <> s.is_read
-           RETURNING 1
-         )
-         SELECT count(*)::int AS count FROM changed`,
-        [userId, ids, states.map((s) => s.isRead)],
-      );
-      const removed: { count: number }[] = await manager.query(
-        `WITH gone AS (
-           DELETE FROM emails
-            WHERE user_id = $1
-              AND received_at >= $2
-              AND NOT (graph_message_id = ANY($3::text[]))
-           RETURNING 1
-         )
-         SELECT count(*)::int AS count FROM gone`,
-        [userId, since, ids],
-      );
-      return { updated: updated[0].count, removed: removed[0].count };
-    });
+    listedIds: string[],
+  ): Promise<string[]> {
+    const rows: { id: string }[] = await this.dataSource.query(
+      `SELECT graph_message_id AS id FROM emails
+        WHERE user_id = $1
+          AND received_at >= $2
+          AND NOT (graph_message_id = ANY($3::text[]))`,
+      [userId, since, listedIds],
+    );
+    return rows.map((r) => r.id);
   }
 
   /** Deletes emails Outlook says are gone. Cascades to their classifications and drafts. */

@@ -35,12 +35,16 @@ export class EmailsService {
     return this.repo.upsertSynced(userId, messages);
   }
 
-  reconcileSynced(
+  updateReadFlags(userId: string, states: MailState[]): Promise<number> {
+    return this.repo.updateReadFlags(userId, states);
+  }
+
+  findMissing(
     userId: string,
     since: Date,
-    states: MailState[],
-  ): Promise<{ updated: number; removed: number }> {
-    return this.repo.reconcileSynced(userId, since, states);
+    listedIds: string[],
+  ): Promise<string[]> {
+    return this.repo.findMissing(userId, since, listedIds);
   }
 
   removeSynced(userId: string, graphMessageIds: string[]): Promise<number> {

@@ -73,12 +73,14 @@ describe('SyncService', () => {
   const emails = {
     saveSynced: jest.fn(),
     removeSynced: jest.fn(),
-    reconcileSynced: jest.fn(),
+    updateReadFlags: jest.fn(),
+    findMissing: jest.fn(),
   };
   const accounts = { find: jest.fn(), findConnectedUserIds: jest.fn() };
   const forUser = jest.fn();
   const fetchPage = jest.fn();
   const listStates = jest.fn();
+  const confirmGone = jest.fn();
   const emit = jest.fn();
   const scheduler = {
     addInterval: jest.fn(),
@@ -99,7 +101,7 @@ describe('SyncService', () => {
       emails as unknown as EmailsService,
       accounts as unknown as MicrosoftAccountsRepository,
       { forUser } as unknown as MsalService,
-      { fetchPage, listStates },
+      { fetchPage, listStates, confirmGone },
       {
         get: (key: string) => settings[key],
       } as unknown as ConfigService<EnvironmentVariables, true>,
@@ -147,27 +149,76 @@ describe('SyncService', () => {
     emails.saveSynced.mockResolvedValue({ created: 0, updated: 0 });
     emails.removeSynced.mockResolvedValue(0);
     listStates.mockResolvedValue([]);
-    emails.reconcileSynced.mockResolvedValue({ updated: 0, removed: 0 });
+    emails.updateReadFlags.mockResolvedValue(0);
+    emails.findMissing.mockResolvedValue([]);
+    confirmGone.mockResolvedValue([]);
     service = build();
   });
 
   afterEach(() => jest.restoreAllMocks());
 
   describe('reconcile after the delta pull', () => {
-    it("lists Outlook's current states for the lookback window and saves the diff", async () => {
-      const states = [{ graphMessageId: 'a', isRead: true }];
+    const states = [{ graphMessageId: 'a', isRead: true }];
+    const since = () => new Date(NOW - 30 * 24 * 60 * 60 * 1000);
+    /** Every id passed to removeSynced, from the delta pull and the reconcile. */
+    const removedIds = () =>
+      (emails.removeSynced.mock.calls as [string, string[]][]).flatMap(
+        (call) => call[1],
+      );
+
+    it("lists Outlook's states for the lookback window and fixes read flags", async () => {
       listStates.mockResolvedValue(states);
 
       await syncAndWait();
 
-      const since = new Date(NOW - 30 * 24 * 60 * 60 * 1000);
       expect(listStates).toHaveBeenCalledTimes(1);
       expect(listStates.mock.calls[0]).toEqual([
         tokens,
-        since,
+        since(),
         expect.any(String),
       ]);
-      expect(emails.reconcileSynced).toHaveBeenCalledWith(USER, since, states);
+      expect(emails.updateReadFlags).toHaveBeenCalledWith(USER, states);
+    });
+
+    it('asks which emails are missing from that list', async () => {
+      listStates.mockResolvedValue(states);
+
+      await syncAndWait();
+
+      expect(emails.findMissing).toHaveBeenCalledWith(USER, since(), ['a']);
+    });
+
+    it('deletes only the emails Graph confirms are gone', async () => {
+      emails.findMissing.mockResolvedValue(['x', 'y']);
+      confirmGone.mockResolvedValue(['x']);
+
+      await syncAndWait();
+
+      expect((confirmGone.mock.calls as unknown[][])[0][1]).toEqual(['x', 'y']);
+      expect(emails.removeSynced).toHaveBeenCalledWith(USER, ['x']);
+    });
+
+    it('keeps an email that Graph says still exists', async () => {
+      emails.findMissing.mockResolvedValue(['skipped-by-paging']);
+      confirmGone.mockResolvedValue([]);
+
+      await syncAndWait();
+
+      expect(emails.removeSynced).toHaveBeenCalledWith(USER, []);
+    });
+
+    it('checks at most 50 missing emails per sync and warns about the rest', async () => {
+      const ids = Array.from({ length: 80 }, (_, i) => `m${i}`);
+      emails.findMissing.mockResolvedValue(ids);
+
+      await syncAndWait();
+
+      expect((confirmGone.mock.calls as unknown[][])[0][1]).toEqual(
+        ids.slice(0, 50),
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('80 emails are missing'),
+      );
     });
 
     it('runs after the delta pull, not before', async () => {
@@ -193,13 +244,24 @@ describe('SyncService', () => {
 
       expect(repository.markSuccess).toHaveBeenCalledTimes(1);
       expect(repository.markFailed).not.toHaveBeenCalled();
+      expect(removedIds()).toEqual([]);
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('Reconcile skipped'),
+        expect.stringContaining('Reconcile stopped early'),
       );
     });
 
-    it('does not fail the sync when saving the diff fails', async () => {
-      emails.reconcileSynced.mockRejectedValue(new Error('db down'));
+    it('deletes nothing when the confirmation call fails', async () => {
+      emails.findMissing.mockResolvedValue(['x']);
+      confirmGone.mockRejectedValue(new Error('boom'));
+
+      await syncAndWait();
+
+      expect(removedIds()).toEqual([]);
+      expect(repository.markSuccess).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fail the sync when saving fails', async () => {
+      emails.updateReadFlags.mockRejectedValue(new Error('db down'));
 
       await syncAndWait();
 

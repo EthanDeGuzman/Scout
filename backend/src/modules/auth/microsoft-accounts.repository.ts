@@ -40,16 +40,27 @@ export class MicrosoftAccountsRepository {
     homeAccountId: string,
     encryptedTokenCache: string,
   ): Promise<void> {
-    await this.dataSource.query(
-      `INSERT INTO microsoft_accounts (user_id, home_account_id, encrypted_token_cache)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (user_id) DO UPDATE
-          SET home_account_id = EXCLUDED.home_account_id,
-              encrypted_token_cache = EXCLUDED.encrypted_token_cache,
-              status = 'CONNECTED',
-              updated_at = now()`,
-      [userId, homeAccountId, encryptedTokenCache],
-    );
+    await this.dataSource.transaction(async (manager) => {
+      // A different Microsoft account on the same user: the old delta link
+      // belongs to the old mailbox, so start over.
+      await manager.query(
+        `UPDATE sync_state SET delta_link = NULL
+          WHERE user_id = $1
+            AND EXISTS (SELECT 1 FROM microsoft_accounts
+                         WHERE user_id = $1 AND home_account_id <> $2)`,
+        [userId, homeAccountId],
+      );
+      await manager.query(
+        `INSERT INTO microsoft_accounts (user_id, home_account_id, encrypted_token_cache)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (user_id) DO UPDATE
+            SET home_account_id = EXCLUDED.home_account_id,
+                encrypted_token_cache = EXCLUDED.encrypted_token_cache,
+                status = 'CONNECTED',
+                updated_at = now()`,
+        [userId, homeAccountId, encryptedTokenCache],
+      );
+    });
   }
 
   /** Saves a refreshed cache. Does nothing if the account was disconnected meanwhile. */

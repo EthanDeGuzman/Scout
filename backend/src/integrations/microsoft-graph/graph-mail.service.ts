@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GraphClient } from './graph-client';
+import { GraphRequestError } from './graph-request.error';
 import { GraphTokenSource } from './graph-token-source';
 import {
   FetchPageOptions,
@@ -132,6 +133,42 @@ export class GraphMailService implements MailSource {
       url = response['@odata.nextLink'] ?? null;
     }
     return states;
+  }
+
+  async confirmGone(
+    tokens: GraphTokenSource,
+    graphMessageIds: string[],
+    clientRequestId: string,
+  ): Promise<string[]> {
+    if (graphMessageIds.length === 0) return [];
+    const options = {
+      headers: { Prefer: 'IdType="ImmutableId"' },
+      clientRequestId,
+    };
+    const inbox = await this.graph.request<{ id: string }>(
+      tokens,
+      `${INBOX_PATH.replace('/messages', '')}?$select=id`,
+      options,
+    );
+
+    const gone: string[] = [];
+    for (const id of graphMessageIds) {
+      try {
+        const message = await this.graph.request<{ parentFolderId?: string }>(
+          tokens,
+          `/me/messages/${encodeURIComponent(id)}?$select=parentFolderId`,
+          options,
+        );
+        if (message.parentFolderId !== inbox.id) gone.push(id); // moved out
+      } catch (error) {
+        if (error instanceof GraphRequestError && error.status === 404) {
+          gone.push(id);
+        } else {
+          throw error;
+        }
+      }
+    }
+    return gone;
   }
 
   /** Query options go on the first request only. The tokens carry them forward. */

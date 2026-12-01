@@ -17,4 +17,9 @@ export class GraphRequestError extends Error {
     );
     this.name = 'GraphRequestError';
   }
+
+  /** Graph says the saved delta link is too old. Start again with a full sync. */
+  get isDeltaExpired(): boolean {
+    return this.status === 410 || this.code === 'syncStateNotFound';
+  }
 }

@@ -10,6 +10,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { ErrorResponseDto } from '../dto/error-response.dto';
 import { AiUnavailableException } from '../errors/ai-unavailable.exception';
 import { ErrorCode } from '../errors/error-code.enum';
+import { OutlookReconnectRequiredException } from '../errors/outlook-reconnect-required.exception';
 
 const STATUS_TO_CODE: Partial<Record<number, ErrorCode>> = {
   [HttpStatus.BAD_REQUEST]: ErrorCode.VALIDATION_ERROR,
@@ -72,6 +73,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Specific exception classes win over the generic status mapping.
     if (exception instanceof AiUnavailableException) {
       return ErrorCode.AI_UNAVAILABLE;
+    }
+    if (exception instanceof OutlookReconnectRequiredException) {
+      return ErrorCode.OUTLOOK_RECONNECT_REQUIRED;
     }
     const mapped = STATUS_TO_CODE[status];
     if (mapped) return mapped;

@@ -4,11 +4,11 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook sync and the frontend are still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook and the frontend are still to come (see [Roadmap](#roadmap)).
 
 ## Features
 
-- **Outlook sync:** pulls recent Inbox messages through Microsoft Graph (read-only to start).
+- **Outlook sync:** pulls recent Inbox messages through Microsoft Graph, read-only. Sync fetches only what changed, then checks the last 30 days against Outlook so read flags and deletions stay correct.
 - **AI classification:** labels each email (job opportunity, interview, rejection, and so on) and extracts company, role, location and salary, with a confidence score and a "needs review" flag.
 - **Job tracker:** turns emails into applications with a status and a timeline of interviews and notes.
 - **Reply drafting:** generates a draft in a chosen tone using your career profile. Drafts are only saved to Outlook when you click; Scout never sends email.
@@ -92,6 +92,27 @@ curl -X POST http://localhost:3001/api/v1/emails/classify-pending
 ```
 
 The 4 unclassified seed emails go to Ollama one at a time, and the response counts the outcomes. `POST /emails/:id/classify` re-runs one email and `PUT /emails/:id/category` corrects a category. Both are in Swagger UI.
+
+### Connect your Outlook
+
+Scout works with personal Outlook.com accounts. Set `AUTH_MODE=microsoft` and the `MS_*` and `FRONTEND_URL` values in `backend/.env`. To get them, register an app in Microsoft Entra:
+
+1. Create an app registration that allows personal Microsoft accounts only.
+2. Add a **Web** redirect URI: `http://localhost:3001/api/v1/auth/microsoft/callback`.
+3. Add the delegated permissions `User.Read` and `Mail.Read`.
+4. Create a client secret and put it in `MS_CLIENT_SECRET`. Never commit it.
+
+Then, with the API running:
+
+1. Open `http://localhost:3001/api/v1/auth/microsoft/login` in a browser and sign in.
+2. Call `POST /api/v1/sync`. It returns 202 and runs in the background. `GET /api/v1/sync/status` shows progress.
+3. New emails are classified when the sync ends.
+
+Set `SYNC_INTERVAL_MINUTES` (5 or more) to sync on a timer. `SYNC_LOOKBACK_DAYS` sets how far back the first sync reaches.
+
+Other routes: `GET /auth/me`, `POST /auth/logout`, `POST /auth/microsoft/disconnect` and `DELETE /me`. In demo mode the login routes return 404 and `DELETE /me` returns 403.
+
+**Disconnect deletes Scout's local token cache. It does not revoke the token at Microsoft.** To remove the app's access completely, also remove it in your Microsoft account's app permissions page.
 
 ### Try the job tracker
 
@@ -202,7 +223,7 @@ Scout can connect to a real mailbox, so:
 
 - Real email content is never committed. Seed data and the evaluation sets are fake: synthetic, or written by hand.
 - `.env` is gitignored; only `.env.example` is committed.
-- Only the Inbox is synced, and only the last 30 days by default.
+- Only the Inbox is synced, and only the last 30 days by default. Older emails already stored are left alone.
 - Email bodies and tokens are never logged. Tokens are stored encrypted (AES-256-GCM).
 - Scout never requests `Mail.Send`.
 
@@ -213,7 +234,7 @@ Scout can connect to a real mailbox, so:
 - [x] AI classification and evaluation
 - [x] Job tracker and dashboard
 - [x] Career profile and reply drafting
-- [ ] Outlook connection and sync
+- [x] Outlook connection and sync
 - [ ] Save drafts to Outlook
 - [ ] Frontend
 - [ ] Polish and documentation

@@ -82,12 +82,46 @@ describe('AuthGuard', () => {
     );
   });
 
-  it('throws Unauthorized in microsoft mode (not built yet)', async () => {
-    configGet.mockReturnValue(AuthMode.MICROSOFT);
+  describe('in microsoft mode', () => {
+    beforeEach(() => configGet.mockReturnValue(AuthMode.MICROSOFT));
 
-    await expect(guard.canActivate(contextFor({}))).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
-    expect(query).not.toHaveBeenCalled();
+    it('throws Unauthorized when there is no session at all', async () => {
+      await expect(guard.canActivate(contextFor({}))).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it('throws Unauthorized when the session has no user', async () => {
+      const request = { session: {} } as unknown as AuthenticatedRequest;
+
+      await expect(
+        guard.canActivate(contextFor(request)),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('puts the session user on the request', async () => {
+      const request = {
+        session: { userId: 'user-7' },
+      } as unknown as AuthenticatedRequest;
+
+      await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
+      expect(request.userId).toBe('user-7');
+    });
+
+    it('never falls back to the demo user, and never queries the database', async () => {
+      const request = {} as AuthenticatedRequest;
+
+      await guard.canActivate(contextFor(request)).catch(() => undefined);
+
+      expect(request.userId).toBeUndefined();
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it('still lets @Public() routes through without a session', async () => {
+      getAllAndOverride.mockReturnValue(true);
+
+      await expect(guard.canActivate(contextFor({}))).resolves.toBe(true);
+    });
   });
 });

@@ -19,6 +19,7 @@ import { CLASSIFICATION_JSON_SCHEMA } from './classification.schema';
 import { ClassificationResultDto } from './dto/classification-result.dto';
 import { groundExtraction, keepJobDetailsOnly } from './extraction-grounding';
 import { validateReply } from './reply-validation';
+import { shortenUrls } from './shorten-urls';
 
 const MAX_BODY_CHARS = 8000;
 const MAX_ATTEMPTS = 2; // the first try, plus one retry
@@ -200,7 +201,7 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
     const text =
       `Subject: ${email.subject}\n` +
       `From: ${email.senderName} <${email.senderAddress}>\n\n` +
-      email.bodyText.slice(0, MAX_BODY_CHARS);
+      shortenUrls(email.bodyText).slice(0, MAX_BODY_CHARS);
     // Stop an email from closing the tag early to sneak out of the data area.
     return `<email>\n${text.replace(/<\/email/gi, '<\\/email')}\n</email>`;
   }

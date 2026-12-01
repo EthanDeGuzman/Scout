@@ -2,6 +2,7 @@ import {
   ArgumentsHost,
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   GatewayTimeoutException,
   HttpException,
@@ -13,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { AiUnavailableException } from '../../../../src/common/errors/ai-unavailable.exception';
+import { OutlookReconnectRequiredException } from '../../../../src/common/errors/outlook-reconnect-required.exception';
 import { ErrorCode } from '../../../../src/common/errors/error-code.enum';
 import { AllExceptionsFilter } from '../../../../src/common/filters/all-exceptions.filter';
 
@@ -101,6 +103,32 @@ describe('AllExceptionsFilter', () => {
 
     expect(status).toBe(500);
     expect(body).toMatchObject({ error: { code: ErrorCode.INTERNAL_ERROR } });
+  });
+
+  it('uses OUTLOOK_RECONNECT_REQUIRED, with a 409, only for the reconnect exception', () => {
+    const [body, status] = run(new OutlookReconnectRequiredException());
+    expect(status).toBe(409);
+    expect(body).toMatchObject({
+      error: {
+        code: ErrorCode.OUTLOOK_RECONNECT_REQUIRED,
+        message: 'Outlook needs to be reconnected',
+      },
+    });
+
+    reply.mockClear();
+    const [plainBody] = run(new ConflictException('A sync is already running'));
+    expect(plainBody).toMatchObject({ error: { code: ErrorCode.CONFLICT } });
+  });
+
+  it('uses RATE_LIMIT_EXCEEDED for a 429', () => {
+    const [body, status] = run(
+      new HttpException('slow down', HttpStatus.TOO_MANY_REQUESTS),
+    );
+
+    expect(status).toBe(429);
+    expect(body).toMatchObject({
+      error: { code: ErrorCode.RATE_LIMIT_EXCEEDED },
+    });
   });
 
   it('uses AI_UNAVAILABLE only for AiUnavailableException', () => {

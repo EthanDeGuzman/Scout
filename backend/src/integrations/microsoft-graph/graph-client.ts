@@ -62,7 +62,7 @@ export class GraphClient {
         // No usable response: network error, timeout or unreadable body.
         const error = new GraphRequestError(
           0,
-          cause instanceof Error ? cause.name : null,
+          this.failureName(cause),
           null,
           clientRequestId,
         );
@@ -100,6 +100,12 @@ export class GraphClient {
       await this.waitBeforeRetry(error, method, target, attempt, delayMs);
       attempt++;
     }
+  }
+
+  /** "TimeoutError", "TypeError" and so on. The name only: no message, no secrets. */
+  private failureName(cause: unknown): string | null {
+    const name = (cause as { name?: unknown } | null)?.name;
+    return typeof name === 'string' ? name : null;
   }
 
   private resolveUrl(url: string): URL {

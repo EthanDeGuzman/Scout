@@ -99,7 +99,7 @@ Schema changes are migrations written as raw SQL (`npm run migration:run`). Ever
 | Table | Purpose |
 |---|---|
 | `users` | One row per user. Email, display name |
-| `microsoft_accounts` | MSAL account id and the AES-256-GCM encrypted token cache. One per user |
+| `microsoft_accounts` | MSAL account id, the AES-256-GCM encrypted token cache and a `status` (`CONNECTED`, `NEEDS_RECONNECT`). One per user. Disconnecting deletes the row |
 | `session` | Login sessions for `connect-pg-simple` |
 | `emails` | Synced messages. Unique on `(user_id, graph_message_id)`. Tracks `processing_status` (`PENDING`, `PROCESSING`, `CLASSIFIED`, `FAILED`) and attempts |
 | `email_classifications` | One row per classification, AI or manual. Stores category, confidence, `needs_review`, extracted job details (`jsonb`), model name, prompt version, duration. Latest row wins |
@@ -107,7 +107,7 @@ Schema changes are migrations written as raw SQL (`npm run migration:run`). Ever
 | `job_applications` | Company, title, status, recruiter details, optional source email (`ON DELETE SET NULL`) |
 | `application_events` | Status changes, interviews and notes per application |
 | `career_profiles` | Name, title, years of experience, summary, skills, preferred titles and locations, preferred tone. One per user (`user_id` is unique) |
-| `sync_state` | Per user and folder: delta link, last synced time, status |
+| `sync_state` | Per user and folder: delta link, last synced time, status (`SUCCESS`, `FAILED`, `RUNNING`), last error message and error code |
 
 Indexes:
 

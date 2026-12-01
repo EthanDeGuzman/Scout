@@ -3,7 +3,7 @@ export class GraphRequestError extends Error {
   constructor(
     /** HTTP status, or 0 when there was no response (network error, timeout). */
     readonly status: number,
-    /** Graph's error code, e.g. "syncStateNotFound". */
+    /** Graph's error code, e.g. "syncStateNotFound". With no response: the failure's name, e.g. "TimeoutError". */
     readonly code: string | null,
     /** Graph's `request-id` header. Quote it when asking Microsoft for help. */
     readonly requestId: string | null,

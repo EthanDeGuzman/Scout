@@ -5,7 +5,7 @@ const validEnv = {
   NODE_ENV: 'test',
   PORT: '3001',
   DATABASE_URL: 'postgres://scout:scout@localhost:5432/scout_test',
-  SESSION_SECRET: 'secret',
+  SESSION_SECRET: 'a-test-session-secret-of-at-least-32-characters',
   TOKEN_ENCRYPTION_KEY: 'key',
   AUTH_MODE: 'demo',
   OLLAMA_BASE_URL: 'http://localhost:11434',

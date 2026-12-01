@@ -9,6 +9,7 @@ import {
   Matches,
   Max,
   Min,
+  MinLength,
   ValidateIf,
   validateSync,
 } from 'class-validator';
@@ -31,7 +32,7 @@ export class EnvironmentVariables {
   DATABASE_URL!: string;
 
   @IsString()
-  @IsNotEmpty()
+  @MinLength(32)
   SESSION_SECRET!: string;
 
   @IsString()
@@ -77,7 +78,13 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   MS_CLIENT_SECRET!: string;
 
-  @IsUrl({ require_tld: false, require_protocol: true })
+  /**
+   * Personal accounts only. Users are matched by the email Graph returns, and
+   * in a work tenant that field is not verified, so other tenants are refused.
+   */
+  @Matches(/^https:\/\/login\.microsoftonline\.com\/consumers\/?$/, {
+    message: 'MS_AUTHORITY must be https://login.microsoftonline.com/consumers',
+  })
   MS_AUTHORITY!: string;
 
   @IsUrl({ require_tld: false, require_protocol: true })

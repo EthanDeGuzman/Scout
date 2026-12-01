@@ -55,9 +55,17 @@ export class GraphClient {
               : JSON.stringify(options.body),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-      } catch {
-        // No response at all: network error or timeout.
-        const error = new GraphRequestError(0, null, null, clientRequestId);
+        // Read the body in the same try: a timeout or a dropped connection
+        // while reading is the same kind of failure as one before the response.
+        if (response.ok) return await this.readBody<T>(response);
+      } catch (cause) {
+        // No usable response: network error, timeout or unreadable body.
+        const error = new GraphRequestError(
+          0,
+          cause instanceof Error ? cause.name : null,
+          null,
+          clientRequestId,
+        );
         if (!idempotent || attempt >= MAX_ATTEMPTS) {
           throw this.logFailure(error, method, target);
         }
@@ -71,8 +79,6 @@ export class GraphClient {
         attempt++;
         continue;
       }
-
-      if (response.ok) return this.readBody<T>(response);
 
       const error = await this.toError(response, clientRequestId);
 
@@ -125,8 +131,9 @@ export class GraphClient {
   }
 
   private async readBody<T>(response: Response): Promise<T> {
-    if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
+    const text = await response.text();
+    // 204 and some 202 responses have no body.
+    return (text ? JSON.parse(text) : undefined) as T;
   }
 
   private async toError(
@@ -156,9 +163,10 @@ export class GraphClient {
       const retryAfter = this.parseRetryAfterMs(
         response.headers.get('retry-after'),
       );
-      return retryAfter === null
-        ? this.backoffMs(attempt)
-        : Math.min(retryAfter, MAX_RETRY_AFTER_MS);
+      if (retryAfter === null) return this.backoffMs(attempt);
+      // Retrying before Graph says we may would only be throttled again and
+      // burn attempts, so a long wait fails the request instead.
+      return retryAfter > MAX_RETRY_AFTER_MS ? null : retryAfter;
     }
     if (response.status === 503 || response.status === 504) {
       return this.backoffMs(attempt);

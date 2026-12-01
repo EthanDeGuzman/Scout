@@ -14,6 +14,7 @@ import {
   MailMessage,
   MailPage,
 } from '../src/integrations/microsoft-graph/mail-source';
+import { EmailsRepository } from '../src/modules/emails/emails.repository';
 import { EmailCategory } from '../src/modules/emails/email-category.enum';
 import { createTestApp } from './helpers/create-test-app';
 import { Agent, createFakeMicrosoft, signIn } from './helpers/fake-microsoft';
@@ -822,6 +823,32 @@ describe('Sync (e2e)', () => {
       const result = await syncAndWait();
 
       expect(result.status).toBe('SUCCESS');
+    });
+
+    it('reports how many it changed, and zero when nothing differs', async () => {
+      fetchPage.mockResolvedValue(
+        page({
+          messages: [
+            { ...message('c1'), receivedAt: recent() },
+            { ...message('c2'), receivedAt: recent() },
+          ],
+        }),
+      );
+      await syncAndWait();
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000 * 30);
+      const repository = app.get(EmailsRepository);
+
+      expect(
+        await repository.reconcileSynced(userId, since, [
+          { graphMessageId: 'c1', isRead: false },
+          { graphMessageId: 'c2', isRead: false },
+        ]),
+      ).toEqual({ updated: 0, removed: 0 });
+      expect(
+        await repository.reconcileSynced(userId, since, [
+          { graphMessageId: 'c1', isRead: true },
+        ]),
+      ).toEqual({ updated: 1, removed: 1 });
     });
   });
 });

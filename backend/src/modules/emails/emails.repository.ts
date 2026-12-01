@@ -144,29 +144,32 @@ export class EmailsRepository {
     states: MailState[],
   ): Promise<{ updated: number; removed: number }> {
     return this.dataSource.transaction(async (manager) => {
-      const updated: unknown[] = await manager.query(
-        `UPDATE emails e
-            SET is_read = s.is_read, updated_at = now()
-           FROM unnest($2::text[], $3::boolean[]) AS s(graph_message_id, is_read)
-          WHERE e.user_id = $1
-            AND e.graph_message_id = s.graph_message_id
-            AND e.is_read <> s.is_read
-         RETURNING 1`,
-        [
-          userId,
-          states.map((s) => s.graphMessageId),
-          states.map((s) => s.isRead),
-        ],
+      const ids = states.map((s) => s.graphMessageId);
+      const updated: { count: number }[] = await manager.query(
+        `WITH changed AS (
+           UPDATE emails e
+              SET is_read = s.is_read, updated_at = now()
+             FROM unnest($2::text[], $3::boolean[]) AS s(graph_message_id, is_read)
+            WHERE e.user_id = $1
+              AND e.graph_message_id = s.graph_message_id
+              AND e.is_read <> s.is_read
+           RETURNING 1
+         )
+         SELECT count(*)::int AS count FROM changed`,
+        [userId, ids, states.map((s) => s.isRead)],
       );
-      const removed: unknown[] = await manager.query(
-        `DELETE FROM emails
-          WHERE user_id = $1
-            AND received_at >= $2
-            AND NOT (graph_message_id = ANY($3::text[]))
-         RETURNING 1`,
-        [userId, since, states.map((s) => s.graphMessageId)],
+      const removed: { count: number }[] = await manager.query(
+        `WITH gone AS (
+           DELETE FROM emails
+            WHERE user_id = $1
+              AND received_at >= $2
+              AND NOT (graph_message_id = ANY($3::text[]))
+           RETURNING 1
+         )
+         SELECT count(*)::int AS count FROM gone`,
+        [userId, since, ids],
       );
-      return { updated: updated.length, removed: removed.length };
+      return { updated: updated[0].count, removed: removed[0].count };
     });
   }
 

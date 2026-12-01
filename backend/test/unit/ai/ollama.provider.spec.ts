@@ -229,6 +229,32 @@ describe('OllamaProvider', () => {
       expect(user.match(/<\/email/g)).toHaveLength(1); // only our own closing tag
     });
 
+    it('sends long links as their site only, so tracking noise is not read', async () => {
+      fetchSpy.mockResolvedValueOnce(goodReply());
+      const tracking = `https://click.example.com/ls/click?upn=${'a1B2'.repeat(100)}`;
+
+      await provider.classifyEmail({
+        ...email,
+        bodyText: `Great role <${tracking}> apply`,
+      });
+
+      const user = sentBody().messages[1].content;
+      expect(user).toContain('<https://click.example.com/…>');
+      expect(user).not.toContain('a1B2a1B2');
+    });
+
+    it('shortens links before cutting, so more real text fits', async () => {
+      fetchSpy.mockResolvedValueOnce(goodReply());
+      const tracking = `https://click.example.com/ls/click?upn=${'a1B2'.repeat(500)}`;
+
+      await provider.classifyEmail({
+        ...email,
+        bodyText: `<${tracking}> ${'word '.repeat(1000)}END`,
+      });
+
+      expect(sentBody().messages[1].content).toContain('END');
+    });
+
     it('cuts very long bodies', async () => {
       fetchSpy.mockResolvedValueOnce(goodReply());
 

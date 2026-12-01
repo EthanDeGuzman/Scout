@@ -12,6 +12,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { DraftsModule } from './modules/drafts/drafts.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { DraftsModule } from './modules/drafts/drafts.module';
     DashboardModule,
     ProfileModule,
     DraftsModule,
+    AuthModule,
   ],
 
   providers: [

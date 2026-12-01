@@ -32,13 +32,17 @@ export class AuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+
     if (this.config.get('AUTH_MODE', { infer: true }) === AuthMode.DEMO) {
-      const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
       request.userId = await this.getDemoUserId();
       return true;
     }
 
-    throw new UnauthorizedException(); // session auth arrives in Milestone 6
+    const userId = request.session?.userId;
+    if (!userId) throw new UnauthorizedException();
+    request.userId = userId;
+    return true;
   }
 
   private async getDemoUserId(): Promise<string> {

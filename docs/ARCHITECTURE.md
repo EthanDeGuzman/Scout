@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile and reply drafting. Sync, auth and the frontend are described as designed, not built.
+> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile, reply drafting, Outlook login and sync. Saving drafts to Outlook and the frontend are described as designed, not built.
 
 ## 1. Overview
 
@@ -49,11 +49,11 @@ Each feature lives in `backend/src/modules/<feature>/`:
 | `*.repository.ts` | SQL only. Every query reached from a request filters by `userId`. Follow-up writes made after an ownership-checked claim or lock use the row id |
 | `dto/` | Validated request DTOs and documented response DTOs |
 
-Built: `health`, `emails`, `classification`, `jobs`, `dashboard`, `profile`, `drafts`. Planned: `auth`, `sync`.
+Built: `health`, `emails`, `classification`, `jobs`, `dashboard`, `profile`, `drafts`, `auth`, `sync`.
 
 Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToUndefined` and `toBoolean` transforms. Move code there once two modules need it.
 
-External systems (Microsoft Graph, Ollama) sit behind their own modules and interfaces so services can be tested with fakes.
+External systems sit behind interfaces so tests can replace them with fakes. Ollama is behind `AIProvider`. Microsoft Graph is behind `MailSource`, and `GraphClient` is the one place that calls Graph. Tests fake MSAL and the mail source and run everything else for real.
 
 ## 4. Request lifecycle
 
@@ -184,9 +184,14 @@ The eval calls real Ollama, so it runs locally, not in CI. Datasets, metrics and
 
 Everything runs inside the Nest process.
 
-- **Sync** runs on demand (`POST /sync`) or on an interval when `SYNC_INTERVAL_MINUTES > 0`. Only one sync runs at a time, guarded by an in-memory flag and `sync_state.last_status = 'RUNNING'`.
+- **Sync** runs on demand (`POST /sync`) or on an interval when `SYNC_INTERVAL_MINUTES` is 5 or more. `POST /sync` returns 202 and runs in the background, with a 10 second cooldown (429). Only one sync runs per user: an in-memory set and a `RUNNING` row in `sync_state` (409 on a second request). On startup, rows left as `RUNNING` reset.
+- **Delta.** A sync reads `/me/mailFolders/inbox/messages/delta`. The first request carries `$select` and a `receivedDateTime` filter for `SYNC_LOOKBACK_DAYS`, and every page sends `Prefer: IdType="ImmutableId"`. The saved delta link makes the next sync fetch only changes. Removals run before upserts, and upserts are idempotent, so a replayed page does nothing. A 410 or `syncStateNotFound` clears the link and runs a full sync. A full sync of 5,000 messages logs a warning, because Graph caps filtered delta results there.
+- **Reconcile.** On a personal Outlook.com account, delta did not report read-state changes for at least 5 minutes, even for a plain request in Graph Explorer, while delta did report new mail and deletes in Scout's syncs. Microsoft documents "varying delays" for delta and does not prescribe a repair pass, so this is Scout's own addition. Each sync ends with it. It lists the Inbox for the window (`id` and `isRead` only), fixes differing read flags, and treats emails missing from the list as suspects. Graph confirms each suspect (404, or moved out of the Inbox) before Scout deletes it, because a paged list can skip a message that still exists. It checks at most 50 per sync. A reconcile failure is logged and the sync still succeeds. It never changes `processing_status` or touches emails older than the window.
+- **Stored text.** Bodies are requested as plain text. `cleanBodyText` removes invisible padding characters and extra whitespace and keeps links whole. Before the model reads an email, `shortenUrls` cuts links over 80 characters to their site.
+- **GraphClient.** Retries 429 (`Retry-After`, failing fast above 30 seconds) and 503, 504 and network errors with jittered backoff, three attempts, idempotent requests only. One forced token refresh on 401. 30 second timeout. It calls only `graph.microsoft.com` and logs paths, never query strings or bodies.
+- **Reconnect.** If Microsoft refuses a refresh (for example `invalid_grant`) or the stored cache cannot be decrypted, the account becomes `NEEDS_RECONNECT` and API calls return 409 `OUTLOOK_RECONNECT_REQUIRED` until the user signs in again. Signing in with a different Microsoft account on an existing user clears the old delta link.
 - New emails are inserted as `PENDING`. When sync finishes it emits `emails.synced`.
-- **Classification** runs through `POST /emails/classify-pending` and processes one email at a time, because Ollama handles one request at a time on a laptop. A listener for `emails.synced` (`@OnEvent`) arrives with sync.
+- **Classification** runs through `POST /emails/classify-pending` and processes one email at a time, because Ollama handles one request at a time on a laptop. A listener for `emails.synced` (`@OnEvent`) classifies new emails after each sync, one batch per user at a time.
 - Emails are claimed in one SQL step: `UPDATE emails SET processing_status = 'PROCESSING' WHERE id = $1 AND user_id = $2 AND processing_status = 'PENDING' RETURNING ...`. No row back means someone else took it. `POST /emails/:id/classify` can also claim a `CLASSIFIED` or `FAILED` email to re-run it.
 - A bad reply or a timeout counts as one attempt and sends the email back to `PENDING`. After 3 attempts it stays `FAILED` until someone re-runs it. An unreachable Ollama counts nothing: the email is released and the batch stops with a 503.
 - An email that already has a classification returns to `CLASSIFIED` after a failed re-run, never `PENDING`. Otherwise the next batch would replace its earlier answer, including a manual correction.
@@ -200,8 +205,8 @@ Sync and classification communicate through events, so the two modules do not ca
 
 | Area | Approach |
 |---|---|
-| OAuth | Authorisation code flow with PKCE via MSAL. Random `state` kept in the session and checked on callback |
-| Session | `httpOnly`, `sameSite: "lax"` cookie signed with `SESSION_SECRET`. Session regenerated after login |
+| OAuth | Authorisation code flow with PKCE via MSAL. Random `state` kept in the session, compared in constant time and used once. Authority is `consumers` only |
+| Session | `scout.sid` cookie: `httpOnly`, `sameSite: "lax"`, 7 days, signed with `SESSION_SECRET` (at least 32 characters), `secure` in production over an https redirect URI. Session regenerated after login. A TLS-terminating proxy needs `trust proxy`, which Scout does not set |
 | Tokens | MSAL cache encrypted with AES-256-GCM (`node:crypto`) using `TOKEN_ENCRYPTION_KEY`. Never logged, returned by the API or sent to the LLM |
 | SQL | Parameterised queries only |
 | Input | Global `ValidationPipe` with `whitelist` and `forbidNonWhitelisted` |
@@ -211,7 +216,7 @@ Sync and classification communicate through events, so the two modules do not ca
 | Permissions | No `Mail.Send`. `Mail.ReadWrite` only once draft saving is built |
 | Secrets | Only in gitignored `.env` files (root for Docker, `backend/` for the API); only `.env.example` templates are committed. GitHub push protection on |
 | Swagger | Local only. Would be disabled or protected if deployed |
-| Data control | User can disconnect Microsoft and delete all data from Settings |
+| Data control | `POST /auth/microsoft/disconnect` deletes the local token cache and does not revoke the token at Microsoft. `DELETE /me` deletes the user and all data (403 in demo mode) |
 
 ## 10. Repository layout
 

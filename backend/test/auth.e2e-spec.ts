@@ -138,9 +138,9 @@ describe('Microsoft sign-in (e2e)', () => {
 
       const res = await a
         .get('/api/v1/auth/microsoft/callback?code=fake-code&state=wrong')
-        .expect(400);
+        .expect(302);
 
-      expect(res.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+      expect(res.header.location).toBe(`${frontendUrl}?login=failed`);
       expect(fake.msal.completeLogin).not.toHaveBeenCalled();
       expect(
         await count(`SELECT count(*)::int AS count FROM microsoft_accounts`),
@@ -152,16 +152,21 @@ describe('Microsoft sign-in (e2e)', () => {
       const a = agent();
       await a.get('/api/v1/auth/microsoft/login').expect(302);
 
-      await a.get('/api/v1/auth/microsoft/callback?code=fake-code').expect(400);
+      const res = await a
+        .get('/api/v1/auth/microsoft/callback?code=fake-code')
+        .expect(302);
+
+      expect(res.header.location).toBe(`${frontendUrl}?login=failed`);
 
       expect(fake.msal.completeLogin).not.toHaveBeenCalled();
     });
 
     it('rejects a callback from a browser that never started a login', async () => {
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
         .get('/api/v1/auth/microsoft/callback?code=fake-code&state=state-1')
-        .expect(400);
+        .expect(302);
 
+      expect(res.header.location).toBe(`${frontendUrl}?login=failed`);
       expect(fake.msal.completeLogin).not.toHaveBeenCalled();
     });
 
@@ -176,11 +181,13 @@ describe('Microsoft sign-in (e2e)', () => {
       );
       await attacker.get('/api/v1/auth/microsoft/login').expect(302);
 
-      await attacker
+      const res = await attacker
         .get(
           `/api/v1/auth/microsoft/callback?code=fake-code&state=${victimState}`,
         )
-        .expect(400);
+        .expect(302);
+
+      expect(res.header.location).toBe(`${frontendUrl}?login=failed`);
     });
 
     it('rejects a replayed callback, because each login attempt works once', async () => {
@@ -190,8 +197,9 @@ describe('Microsoft sign-in (e2e)', () => {
       const url = `/api/v1/auth/microsoft/callback?code=fake-code&state=${state}`;
 
       await a.get(url).expect(302);
-      await a.get(url).expect(400);
+      const replay = await a.get(url).expect(302);
 
+      expect(replay.header.location).toBe(`${frontendUrl}?login=failed`);
       expect(fake.msal.completeLogin).toHaveBeenCalledTimes(1);
     });
 

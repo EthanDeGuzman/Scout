@@ -73,11 +73,27 @@ describe('SYNC_INTERVAL_MINUTES', () => {
 });
 
 describe('MS_AUTHORITY', () => {
+  const microsoftEnv = {
+    ...validEnv,
+    AUTH_MODE: 'microsoft',
+    MS_CLIENT_ID: 'client-id',
+    MS_CLIENT_SECRET: 'client-secret',
+  };
+
+  it('is not checked in demo mode', () => {
+    expect(() => validate({ ...validEnv, MS_AUTHORITY: '' })).not.toThrow();
+    const withoutIt: Record<string, unknown> = { ...validEnv };
+    delete withoutIt.MS_AUTHORITY;
+    expect(() => validate(withoutIt)).not.toThrow();
+  });
+
   it.each([
     'https://login.microsoftonline.com/consumers',
     'https://login.microsoftonline.com/consumers/',
   ])('accepts the personal accounts authority %s', (value) => {
-    expect(() => validate({ ...validEnv, MS_AUTHORITY: value })).not.toThrow();
+    expect(() =>
+      validate({ ...microsoftEnv, MS_AUTHORITY: value }),
+    ).not.toThrow();
   });
 
   it.each([
@@ -91,7 +107,7 @@ describe('MS_AUTHORITY', () => {
   ])(
     'rejects %p, because matching users by email is only safe for personal accounts',
     (value) => {
-      expect(() => validate({ ...validEnv, MS_AUTHORITY: value })).toThrow(
+      expect(() => validate({ ...microsoftEnv, MS_AUTHORITY: value })).toThrow(
         'MS_AUTHORITY',
       );
     },

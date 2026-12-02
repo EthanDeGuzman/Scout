@@ -82,11 +82,13 @@ export class EnvironmentVariables {
    * Personal accounts only. Users are matched by the email Graph returns, and
    * in a work tenant that field is not verified, so other tenants are refused.
    */
+  @ValidateIf((o: EnvironmentVariables) => o.AUTH_MODE === AuthMode.MICROSOFT)
   @Matches(/^https:\/\/login\.microsoftonline\.com\/consumers\/?$/, {
     message: 'MS_AUTHORITY must be https://login.microsoftonline.com/consumers',
   })
   MS_AUTHORITY!: string;
 
+  /** Needed in demo mode too: isSecureCookie reads it to decide on `secure`. */
   @IsUrl({ require_tld: false, require_protocol: true })
   MS_REDIRECT_URI!: string;
 

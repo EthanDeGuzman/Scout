@@ -15,8 +15,6 @@ import { GraphTokenSource } from '../../integrations/microsoft-graph/graph-token
 import { GraphRequestError } from '../../integrations/microsoft-graph/graph-request.error';
 import { MAIL_WRITER } from '../../integrations/microsoft-graph/mail-writer';
 import type { MailWriter } from '../../integrations/microsoft-graph/mail-writer';
-import { MicrosoftAccountStatus } from '../auth/microsoft-account-status.enum';
-import { MicrosoftAccountsRepository } from '../auth/microsoft-accounts.repository';
 import { MsalService } from '../auth/msal.service';
 import { ProfileRepository } from '../profile/profile.repository';
 import { DraftForSave, DraftsRepository } from './drafts.repository';
@@ -33,7 +31,6 @@ export class DraftsService {
   constructor(
     private readonly repo: DraftsRepository,
     private readonly profiles: ProfileRepository,
-    private readonly accounts: MicrosoftAccountsRepository,
     private readonly msal: MsalService,
     @Inject(AI_PROVIDER) private readonly ai: AIProvider,
     @Inject(MAIL_WRITER) private readonly writer: MailWriter,
@@ -117,13 +114,7 @@ export class DraftsService {
       if (!draft) throw new NotFoundException('Draft not found');
 
       // Demo mode has no Microsoft account, so it stops here with a 409.
-      const account = await this.accounts.find(userId);
-      if (!account) {
-        throw new OutlookReconnectRequiredException('Outlook is not connected');
-      }
-      if (account.status !== MicrosoftAccountStatus.CONNECTED) {
-        throw new OutlookReconnectRequiredException();
-      }
+      await this.msal.assertConnected(userId);
 
       const outlook = await this.upsertOutlookDraft(userId, draft);
       if (outlook.created) created = outlook;

@@ -17,6 +17,6 @@ import { UsersRepository } from './users.repository';
     MsalService,
     MicrosoftAccountsRepository,
   ],
-  exports: [MsalService, MicrosoftAccountsRepository],
+  exports: [MsalService],
 })
 export class AuthModule {}

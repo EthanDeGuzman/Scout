@@ -14,8 +14,6 @@ import {
   MailMessage,
   MailPage,
 } from '../../../../src/integrations/microsoft-graph/mail-source';
-import { MicrosoftAccountStatus } from '../../../../src/modules/auth/microsoft-account-status.enum';
-import { MicrosoftAccountsRepository } from '../../../../src/modules/auth/microsoft-accounts.repository';
 import { MsalService } from '../../../../src/modules/auth/msal.service';
 import { EmailsService } from '../../../../src/modules/emails/emails.service';
 import { SyncRepository } from '../../../../src/modules/sync/sync.repository';
@@ -76,7 +74,8 @@ describe('SyncService', () => {
     updateReadFlags: jest.fn(),
     findMissing: jest.fn(),
   };
-  const accounts = { find: jest.fn(), findConnectedUserIds: jest.fn() };
+  const assertConnected = jest.fn();
+  const findConnectedUserIds = jest.fn();
   const forUser = jest.fn();
   const fetchPage = jest.fn();
   const listStates = jest.fn();
@@ -99,8 +98,11 @@ describe('SyncService', () => {
     new SyncService(
       repository as unknown as SyncRepository,
       emails as unknown as EmailsService,
-      accounts as unknown as MicrosoftAccountsRepository,
-      { forUser } as unknown as MsalService,
+      {
+        forUser,
+        assertConnected,
+        findConnectedUserIds,
+      } as unknown as MsalService,
       { fetchPage, listStates, confirmGone },
       {
         get: (key: string) => settings[key],
@@ -132,11 +134,7 @@ describe('SyncService', () => {
     jest.spyOn(Date, 'now').mockImplementation(() => now);
     settings = { SYNC_LOOKBACK_DAYS: 30, SYNC_INTERVAL_MINUTES: 0 };
 
-    accounts.find.mockResolvedValue({
-      homeAccountId: 'h',
-      encryptedTokenCache: 'x',
-      status: MicrosoftAccountStatus.CONNECTED,
-    });
+    assertConnected.mockResolvedValue(undefined);
     repository.tryStart.mockResolvedValue({ deltaLink: null });
     repository.find.mockResolvedValue({
       status: 'RUNNING',
@@ -646,28 +644,23 @@ describe('SyncService', () => {
   });
 
   describe('refusing to start', () => {
-    it.each([
-      ['no Outlook account', null],
-      [
-        'an account that needs reconnecting',
-        {
-          homeAccountId: 'h',
-          encryptedTokenCache: 'x',
-          status: MicrosoftAccountStatus.NEEDS_RECONNECT,
-        },
-      ],
-    ])('answers with a reconnect error for %s', async (_n, account) => {
-      accounts.find.mockResolvedValue(account);
+    it('answers with a reconnect error when Outlook is not connected', async () => {
+      assertConnected.mockRejectedValue(
+        new OutlookReconnectRequiredException(),
+      );
 
       await expect(service.requestSync(USER)).rejects.toBeInstanceOf(
         OutlookReconnectRequiredException,
       );
+      expect(assertConnected).toHaveBeenCalledWith(USER);
       expect(repository.tryStart).not.toHaveBeenCalled();
       expect(fetchPage).not.toHaveBeenCalled();
     });
 
     it('can start again after a refusal', async () => {
-      accounts.find.mockResolvedValueOnce(null);
+      assertConnected.mockRejectedValueOnce(
+        new OutlookReconnectRequiredException(),
+      );
       await expect(service.requestSync(USER)).rejects.toBeInstanceOf(
         OutlookReconnectRequiredException,
       );
@@ -829,7 +822,7 @@ describe('SyncService', () => {
 
     it('syncs every connected user on each tick, with no request cooldown', async () => {
       settings.SYNC_INTERVAL_MINUTES = 5;
-      accounts.findConnectedUserIds.mockResolvedValue(['user-1', 'user-2']);
+      findConnectedUserIds.mockResolvedValue(['user-1', 'user-2']);
       await service.onModuleInit();
       expect(scheduler.addInterval).toHaveBeenCalledWith(
         'inbox-sync',
@@ -849,7 +842,7 @@ describe('SyncService', () => {
 
     it('skips a user whose sync is still running, without failing the others', async () => {
       settings.SYNC_INTERVAL_MINUTES = 5;
-      accounts.findConnectedUserIds.mockResolvedValue(['user-1', 'user-2']);
+      findConnectedUserIds.mockResolvedValue(['user-1', 'user-2']);
       repository.tryStart.mockResolvedValueOnce(null); // user-1 is busy
       await service.onModuleInit();
 
@@ -865,7 +858,7 @@ describe('SyncService', () => {
 
     it('survives a failure to list the users', async () => {
       settings.SYNC_INTERVAL_MINUTES = 5;
-      accounts.findConnectedUserIds.mockRejectedValue(new Error('db down'));
+      findConnectedUserIds.mockRejectedValue(new Error('db down'));
       await service.onModuleInit();
 
       await jest.advanceTimersByTimeAsync(5 * 60_000);

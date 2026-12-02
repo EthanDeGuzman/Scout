@@ -63,6 +63,7 @@ describe('MsalService', () => {
     upsert: jest.fn(),
     saveCache: jest.fn(),
     markNeedsReconnect: jest.fn(),
+    findConnectedUserIds: jest.fn(),
   };
 
   // What the fake MSAL app does. Tests change these.
@@ -409,6 +410,47 @@ describe('MsalService', () => {
         OutlookReconnectRequiredException,
       );
       expect(AppMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('assertConnected', () => {
+    it('resolves for a connected account', async () => {
+      await expect(service.assertConnected(USER)).resolves.toBeUndefined();
+    });
+
+    it('says Outlook is not connected when there is no account', async () => {
+      accounts.find.mockResolvedValue(null);
+
+      const error: unknown = await service
+        .assertConnected(USER)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OutlookReconnectRequiredException);
+      expect((error as Error).message).toBe('Outlook is not connected');
+    });
+
+    it('asks for a reconnect when the account is flagged', async () => {
+      accounts.find.mockResolvedValue(
+        storedRow({ status: MicrosoftAccountStatus.NEEDS_RECONNECT }),
+      );
+
+      const error: unknown = await service
+        .assertConnected(USER)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OutlookReconnectRequiredException);
+      expect((error as Error).message).toBe('Outlook needs to be reconnected');
+    });
+  });
+
+  describe('findConnectedUserIds', () => {
+    it('passes through the repository result', async () => {
+      accounts.findConnectedUserIds.mockResolvedValue(['u1', 'u2']);
+
+      await expect(service.findConnectedUserIds()).resolves.toEqual([
+        'u1',
+        'u2',
+      ]);
     });
   });
 

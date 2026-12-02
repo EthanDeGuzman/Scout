@@ -4,6 +4,8 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { CryptoService } from '../../src/common/crypto/crypto.service';
 import { GraphClient } from '../../src/integrations/microsoft-graph/graph-client';
+import { OutlookReconnectRequiredException } from '../../src/common/errors/outlook-reconnect-required.exception';
+import { MicrosoftAccountStatus } from '../../src/modules/auth/microsoft-account-status.enum';
 import { MicrosoftAccountsRepository } from '../../src/modules/auth/microsoft-accounts.repository';
 import { MsalService } from '../../src/modules/auth/msal.service';
 
@@ -31,6 +33,8 @@ export function createFakeMicrosoft() {
     completeLogin: jest.fn(),
     connect: jest.fn(),
     forUser: jest.fn(),
+    assertConnected: jest.fn(),
+    findConnectedUserIds: jest.fn(),
   };
   const graphRequest = jest.fn();
 
@@ -68,6 +72,25 @@ export function createFakeMicrosoft() {
     msal.forUser.mockReset().mockImplementation(() => ({
       getAccessToken: () => Promise.resolve('fake-access-token'),
     }));
+    // Same rules as MsalService, read from the real table.
+    msal.assertConnected
+      .mockReset()
+      .mockImplementation(async (userId: string) => {
+        if (!app) throw new Error('Call attach(app) first');
+        const row = await app.get(MicrosoftAccountsRepository).find(userId);
+        if (!row) {
+          throw new OutlookReconnectRequiredException(
+            'Outlook is not connected',
+          );
+        }
+        if (row.status === MicrosoftAccountStatus.NEEDS_RECONNECT) {
+          throw new OutlookReconnectRequiredException();
+        }
+      });
+    msal.findConnectedUserIds.mockReset().mockImplementation(() => {
+      if (!app) throw new Error('Call attach(app) first');
+      return app.get(MicrosoftAccountsRepository).findConnectedUserIds();
+    });
     graphRequest.mockReset().mockResolvedValue({
       displayName: 'E2E User',
       mail: 'e2e-user@e2e-ms.test',

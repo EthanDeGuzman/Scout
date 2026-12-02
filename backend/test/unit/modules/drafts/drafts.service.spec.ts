@@ -7,8 +7,6 @@ import {
 import { OutlookReconnectRequiredException } from '../../../../src/common/errors/outlook-reconnect-required.exception';
 import { GraphRequestError } from '../../../../src/integrations/microsoft-graph/graph-request.error';
 import { MailWriter } from '../../../../src/integrations/microsoft-graph/mail-writer';
-import { MicrosoftAccountStatus } from '../../../../src/modules/auth/microsoft-account-status.enum';
-import { MicrosoftAccountsRepository } from '../../../../src/modules/auth/microsoft-accounts.repository';
 import { MsalService } from '../../../../src/modules/auth/msal.service';
 import { AiAttemptFailedException } from '../../../../src/ai/ai-attempt-failed.exception';
 import {
@@ -62,7 +60,7 @@ describe('DraftsService', () => {
   let findProfile: jest.Mock;
   let generateReply: jest.Mock;
   let classifyEmail: jest.Mock;
-  let findAccount: jest.Mock;
+  let assertConnected: jest.Mock;
   let forUser: jest.Mock;
   let writer: Record<keyof MailWriter, jest.Mock>;
   let service: DraftsService;
@@ -80,9 +78,7 @@ describe('DraftsService', () => {
     findProfile = jest.fn().mockResolvedValue(profile);
     generateReply = jest.fn().mockResolvedValue(reply);
     classifyEmail = jest.fn();
-    findAccount = jest
-      .fn()
-      .mockResolvedValue({ status: MicrosoftAccountStatus.CONNECTED });
+    assertConnected = jest.fn().mockResolvedValue(undefined);
     forUser = jest.fn().mockReturnValue(tokens);
     writer = {
       createReplyDraft: jest.fn(),
@@ -92,8 +88,7 @@ describe('DraftsService', () => {
     service = new DraftsService(
       repo as unknown as DraftsRepository,
       { findByUser: findProfile } as unknown as ProfileRepository,
-      { find: findAccount } as unknown as MicrosoftAccountsRepository,
-      { forUser } as unknown as MsalService,
+      { forUser, assertConnected } as unknown as MsalService,
       { generateReply, classifyEmail },
       writer,
     );
@@ -306,23 +301,15 @@ describe('DraftsService', () => {
       expect(writer.createReplyDraft).not.toHaveBeenCalled();
     });
 
-    it('throws OutlookReconnectRequiredException without a Microsoft account (demo mode)', async () => {
-      findAccount.mockResolvedValue(null);
+    it('throws OutlookReconnectRequiredException when Outlook is not connected', async () => {
+      assertConnected.mockRejectedValue(
+        new OutlookReconnectRequiredException(),
+      );
 
       await expect(service.saveToOutlook('u1', 'd1')).rejects.toThrow(
         OutlookReconnectRequiredException,
       );
-      expect(writer.createReplyDraft).not.toHaveBeenCalled();
-    });
-
-    it('throws OutlookReconnectRequiredException when the account needs reconnecting', async () => {
-      findAccount.mockResolvedValue({
-        status: MicrosoftAccountStatus.NEEDS_RECONNECT,
-      });
-
-      await expect(service.saveToOutlook('u1', 'd1')).rejects.toThrow(
-        OutlookReconnectRequiredException,
-      );
+      expect(assertConnected).toHaveBeenCalledWith('u1');
       expect(writer.createReplyDraft).not.toHaveBeenCalled();
     });
 

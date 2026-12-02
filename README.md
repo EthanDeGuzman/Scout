@@ -88,10 +88,10 @@ With `AUTH_MODE=demo` you are logged in as the seeded demo user. From `backend/`
 ```bash
 npm run db:seed
 curl -X POST http://localhost:3001/api/v1/emails/classify-pending
-# {"found":4,"classified":4,"failed":0}
+# {"pending":4}
 ```
 
-The 4 unclassified seed emails go to Ollama one at a time, and the response counts the outcomes. `POST /emails/:id/classify` re-runs one email and `PUT /emails/:id/category` corrects a category. Both are in Swagger UI.
+The request returns 202 straight away, and the 4 unclassified seed emails go to Ollama one at a time in the background. `pending` is how many were waiting. Reload the email list to watch them move to `CLASSIFIED`. `POST /emails/:id/classify` re-runs one email and `PUT /emails/:id/category` corrects a category. Both are in Swagger UI.
 
 ### Connect your Outlook
 
@@ -148,7 +148,7 @@ curl -X PATCH http://localhost:3001/api/v1/drafts/<draftId> \
   -d '{"editedBody":"My own wording"}'
 ```
 
-The tones are `PROFESSIONAL`, `FRIENDLY`, `ENTHUSIASTIC` and `CONCISE`. Leave out `tone` to use the one in your profile (`GET` and `PUT /profile`). Each `POST` makes a new draft and keeps the old ones. Your edit goes in its own field and never replaces the generated text. `POST` returns 409 when you have no profile, and 502 when the model keeps returning unusable replies. Scout never sends a draft.
+The tones are `PROFESSIONAL`, `FRIENDLY`, `ENTHUSIASTIC` and `CONCISE`. Leave out `tone` to use the one in your profile (`GET` and `PUT /profile`). Each `POST` makes a new draft and keeps the old ones. Your edit goes in its own field and never replaces the generated text. `POST` returns 409 when you have no profile, and 502 when the model keeps returning unusable replies, times out or Ollama answers with a server error. Scout never sends a draft.
 
 ### Save a draft to Outlook
 

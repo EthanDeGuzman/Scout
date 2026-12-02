@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AiUnavailableException } from '../common/errors/ai-unavailable.exception';
 import { EnvironmentVariables } from '../config/env.validation';
-import { AiInvalidOutputException } from './ai-invalid-output.exception';
+import { AiAttemptFailedException } from './ai-attempt-failed.exception';
 import {
   AIProvider,
   ClassificationResult,
@@ -96,7 +96,7 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
       );
     }
 
-    throw new AiInvalidOutputException();
+    throw new AiAttemptFailedException();
   }
   async generateReply(input: ReplyInput): Promise<ReplyResult> {
     const startedAt = Date.now();
@@ -127,7 +127,7 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
       );
     }
 
-    throw new AiInvalidOutputException();
+    throw new AiAttemptFailedException();
   }
 
   /** Profile, then the email (as data, in <email> tags), then the tone. */
@@ -190,7 +190,7 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
       // Ollama is up but this email is too slow. Count it as a failed attempt
       // so one slow email can't block the queue forever.
       if ((err as { name?: unknown } | null)?.name === 'TimeoutError') {
-        throw new AiInvalidOutputException('AI request timed out');
+        throw new AiAttemptFailedException('AI request timed out');
       }
       throw new AiUnavailableException();
     }

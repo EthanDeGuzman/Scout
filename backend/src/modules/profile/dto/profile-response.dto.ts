@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ReplyTone } from '../reply-tone.enum';
+import { ReplyTone } from '../../../domain/reply-tone.enum';
 
 export class ProfileResponseDto {
   @ApiProperty() id!: string;

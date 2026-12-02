@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ReplyTone } from '../../profile/reply-tone.enum';
+import { ReplyTone } from '../../../domain/reply-tone.enum';
 import { DraftStatus } from '../draft-status.enum';
 
 export class DraftDto {

@@ -1,4 +1,4 @@
-import { EmailCategory } from '../modules/emails/email-category.enum';
+import { EmailCategory } from '../domain/email-category';
 
 export const EXTRACTED_FIELDS = [
   'company',

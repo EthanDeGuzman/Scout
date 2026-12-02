@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { AiInvalidOutputException } from '../../ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../ai/ai-attempt-failed.exception';
 import { AI_PROVIDER } from '../../ai/ai-provider.interface';
 import type { AIProvider } from '../../ai/ai-provider.interface';
 import { OutlookReconnectRequiredException } from '../../common/errors/outlook-reconnect-required.exception';
@@ -63,7 +63,7 @@ export class DraftsService {
     } catch (err) {
       // AiUnavailableException passes through as a 503. Bad output becomes a
       // 502 with a fixed message, so no email text can leak into the error.
-      if (err instanceof AiInvalidOutputException) {
+      if (err instanceof AiAttemptFailedException) {
         throw new BadGatewayException(
           'The AI could not produce a valid reply. Try again.',
         );

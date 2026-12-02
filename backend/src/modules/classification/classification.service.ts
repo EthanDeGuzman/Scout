@@ -6,7 +6,7 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
-import { AiInvalidOutputException } from '../../ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../ai/ai-attempt-failed.exception';
 import { AI_PROVIDER } from '../../ai/ai-provider.interface';
 import type { AIProvider } from '../../ai/ai-provider.interface';
 import { GetEmailResponseDto } from '../emails/dto/get-email-response.dto';
@@ -15,7 +15,7 @@ import {
   ClaimedEmail,
   ClassificationRepository,
 } from './classification.repository';
-import { EmailCategory } from '../emails/email-category.enum';
+import { EmailCategory } from '../../domain/email-category';
 
 export interface ClassifyPendingSummary {
   found: number;
@@ -92,7 +92,7 @@ export class ClassificationService implements OnModuleInit {
       await this.repo.saveResult(email.id, result);
       return true;
     } catch (err) {
-      if (err instanceof AiInvalidOutputException) {
+      if (err instanceof AiAttemptFailedException) {
         // The message is a fixed string: it never contains email content.
         await this.repo.markFailed(email.id, err.message);
         return false;

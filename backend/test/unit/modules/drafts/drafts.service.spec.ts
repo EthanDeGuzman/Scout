@@ -10,7 +10,7 @@ import { MailWriter } from '../../../../src/integrations/microsoft-graph/mail-wr
 import { MicrosoftAccountStatus } from '../../../../src/modules/auth/microsoft-account-status.enum';
 import { MicrosoftAccountsRepository } from '../../../../src/modules/auth/microsoft-accounts.repository';
 import { MsalService } from '../../../../src/modules/auth/msal.service';
-import { AiInvalidOutputException } from '../../../../src/ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../../../src/ai/ai-attempt-failed.exception';
 import {
   EmailForAI,
   ReplyResult,
@@ -20,7 +20,7 @@ import { DraftsRepository } from '../../../../src/modules/drafts/drafts.reposito
 import { DraftsService } from '../../../../src/modules/drafts/drafts.service';
 import { ProfileResponseDto } from '../../../../src/modules/profile/dto/profile-response.dto';
 import { ProfileRepository } from '../../../../src/modules/profile/profile.repository';
-import { ReplyTone } from '../../../../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../../../../src/domain/reply-tone.enum';
 
 const email: EmailForAI = {
   subject: 'Backend role',
@@ -153,7 +153,7 @@ describe('DraftsService', () => {
     });
 
     it('turns invalid AI output into a BadGatewayException and stores nothing', async () => {
-      generateReply.mockRejectedValue(new AiInvalidOutputException());
+      generateReply.mockRejectedValue(new AiAttemptFailedException());
 
       await expect(service.generate('u1', 'e1', {})).rejects.toThrow(
         BadGatewayException,

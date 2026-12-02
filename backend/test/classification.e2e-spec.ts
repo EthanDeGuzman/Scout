@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import { AiInvalidOutputException } from '../src/ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../src/ai/ai-attempt-failed.exception';
 import {
   AI_PROVIDER,
   ClassificationResult,
@@ -10,7 +10,7 @@ import {
 import { AiUnavailableException } from '../src/common/errors/ai-unavailable.exception';
 import { DEMO_USER_EMAIL } from '../src/database/demo-user';
 import { GetEmailResponseDto } from '../src/modules/emails/dto/get-email-response.dto';
-import { EmailCategory } from '../src/modules/emails/email-category.enum';
+import { EmailCategory } from '../src/domain/email-category';
 import { createTestApp } from './helpers/create-test-app';
 
 const NO_SUCH_EMAIL = '00000000-0000-4000-8000-000000000000';
@@ -232,7 +232,7 @@ describe('Classification (e2e)', () => {
     it('keeps a manual correction when a re-run returns invalid output', async () => {
       const id = await insertEmail(demoUserId, 'a', 'CLASSIFIED');
       await insertClassification(id, 'MANUAL', 'PERSONAL');
-      classifyEmail.mockRejectedValue(new AiInvalidOutputException());
+      classifyEmail.mockRejectedValue(new AiAttemptFailedException());
 
       const res = await request(app.getHttpServer())
         .post(`/api/v1/emails/${id}/classify`)
@@ -273,7 +273,7 @@ describe('Classification (e2e)', () => {
     it('counts a timeout as a failed attempt so it cannot block the queue', async () => {
       const id = await insertEmail(demoUserId, 'a', 'PENDING');
       classifyEmail.mockRejectedValue(
-        new AiInvalidOutputException('AI request timed out'),
+        new AiAttemptFailedException('AI request timed out'),
       );
 
       const res = await request(app.getHttpServer())
@@ -345,7 +345,7 @@ describe('Classification (e2e)', () => {
 
     it('records a failed attempt when the AI output is invalid', async () => {
       const id = await insertEmail(demoUserId, 'a', 'PENDING');
-      classifyEmail.mockRejectedValue(new AiInvalidOutputException());
+      classifyEmail.mockRejectedValue(new AiAttemptFailedException());
 
       const res = await request(app.getHttpServer())
         .post(`/api/v1/emails/${id}/classify`)
@@ -364,7 +364,7 @@ describe('Classification (e2e)', () => {
 
     it('marks the email FAILED after three bad attempts', async () => {
       const id = await insertEmail(demoUserId, 'a', 'PENDING');
-      classifyEmail.mockRejectedValue(new AiInvalidOutputException());
+      classifyEmail.mockRejectedValue(new AiAttemptFailedException());
 
       for (let attempt = 0; attempt < 3; attempt++) {
         await request(app.getHttpServer())
@@ -451,7 +451,7 @@ describe('Classification (e2e)', () => {
       await insertEmail(demoUserId, 'a', 'PENDING');
       await insertEmail(demoUserId, 'b', 'PENDING');
       classifyEmail
-        .mockRejectedValueOnce(new AiInvalidOutputException())
+        .mockRejectedValueOnce(new AiAttemptFailedException())
         .mockResolvedValueOnce(aiResult);
 
       const res = await request(app.getHttpServer())

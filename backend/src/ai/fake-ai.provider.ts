@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { EmailCategory } from '../modules/emails/email-category.enum';
+import { EmailCategory } from '../domain/email-category';
 import {
   AIProvider,
   ClassificationResult,

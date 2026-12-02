@@ -5,7 +5,7 @@ import {
   ClassificationResult,
   EmailForAI,
 } from '../../ai/ai-provider.interface';
-import { EmailCategory } from '../emails/email-category.enum';
+import { EmailCategory } from '../../domain/email-category';
 
 export const MAX_ATTEMPTS = 3;
 

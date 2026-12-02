@@ -1,5 +1,5 @@
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
-import { AiInvalidOutputException } from '../../../../src/ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../../../src/ai/ai-attempt-failed.exception';
 import { ClassificationResult } from '../../../../src/ai/ai-provider.interface';
 import { AiUnavailableException } from '../../../../src/common/errors/ai-unavailable.exception';
 import { GetEmailResponseDto } from '../../../../src/modules/emails/dto/get-email-response.dto';
@@ -9,7 +9,7 @@ import {
   ClassificationRepository,
 } from '../../../../src/modules/classification/classification.repository';
 import { ClassificationService } from '../../../../src/modules/classification/classification.service';
-import { EmailCategory } from '../../../../src/modules/emails/email-category.enum';
+import { EmailCategory } from '../../../../src/domain/email-category';
 
 const claimed: ClaimedEmail = {
   id: 'e1',
@@ -116,7 +116,7 @@ describe('ClassificationService', () => {
     it('records a failed attempt and still returns the email when the output is invalid', async () => {
       const detail = { id: 'e1' } as GetEmailResponseDto;
       repo.claim.mockResolvedValue(claimed);
-      classifyEmail.mockRejectedValue(new AiInvalidOutputException());
+      classifyEmail.mockRejectedValue(new AiAttemptFailedException());
       getById.mockResolvedValue(detail);
 
       await expect(service.classifyOne('u1', 'e1')).resolves.toBe(detail);
@@ -131,7 +131,7 @@ describe('ClassificationService', () => {
     it('stores the exception message, such as a timeout, as the error', async () => {
       repo.claim.mockResolvedValue(claimed);
       classifyEmail.mockRejectedValue(
-        new AiInvalidOutputException('AI request timed out'),
+        new AiAttemptFailedException('AI request timed out'),
       );
       getById.mockResolvedValue({ id: 'e1' });
 
@@ -174,7 +174,7 @@ describe('ClassificationService', () => {
       );
       classifyEmail
         .mockResolvedValueOnce(result)
-        .mockRejectedValueOnce(new AiInvalidOutputException())
+        .mockRejectedValueOnce(new AiAttemptFailedException())
         .mockResolvedValueOnce(result);
 
       await expect(service.classifyPending('u1')).resolves.toEqual({

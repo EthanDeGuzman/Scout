@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { EmailForAI } from '../../ai/ai-provider.interface';
 import { DraftDto } from './dto/draft-response.dto';
-import { ReplyTone } from '../profile/reply-tone.enum';
+import { ReplyTone } from '../../domain/reply-tone.enum';
 
 const DRAFT_COLUMNS = `
   id, email_id AS "emailId", tone, generated_body AS "generatedBody",

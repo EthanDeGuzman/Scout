@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { toBoolean, trim } from '../../../common/dto/transforms';
-import { EmailCategory } from '../email-category.enum';
+import { EmailCategory } from '../../../domain/email-category';
 
 export class ListEmailsRequestDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: EmailCategory })

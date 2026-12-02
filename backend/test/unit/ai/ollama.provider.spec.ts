@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AiInvalidOutputException } from '../../../src/ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../../src/ai/ai-attempt-failed.exception';
 import { EmailForAI, ReplyInput } from '../../../src/ai/ai-provider.interface';
-import { ReplyTone } from '../../../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../../../src/domain/reply-tone.enum';
 import { CLASSIFICATION_JSON_SCHEMA } from '../../../src/ai/classification.schema';
 import { OllamaProvider } from '../../../src/ai/ollama.provider';
 import { AiUnavailableException } from '../../../src/common/errors/ai-unavailable.exception';
@@ -287,13 +287,13 @@ describe('OllamaProvider', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
-    it('throws AiInvalidOutputException after two bad replies', async () => {
+    it('throws AiAttemptFailedException after two bad replies', async () => {
       fetchSpy
         .mockResolvedValueOnce(goodReply({ confidence: 5 }))
         .mockResolvedValueOnce(ollamaReply('{}'));
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
-        AiInvalidOutputException,
+        AiAttemptFailedException,
       );
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
@@ -304,7 +304,7 @@ describe('OllamaProvider', () => {
         .mockResolvedValueOnce(goodReply({ extracted: undefined }));
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
-        AiInvalidOutputException,
+        AiAttemptFailedException,
       );
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
@@ -315,7 +315,7 @@ describe('OllamaProvider', () => {
         .mockResolvedValueOnce(new Response('{}', { status: 200 }));
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
-        AiInvalidOutputException,
+        AiAttemptFailedException,
       );
     });
   });
@@ -330,13 +330,13 @@ describe('OllamaProvider', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('throws AiInvalidOutputException on a timeout, with no retry', async () => {
+    it('throws AiAttemptFailedException on a timeout, with no retry', async () => {
       fetchSpy.mockRejectedValueOnce(
         new DOMException('The operation timed out', 'TimeoutError'),
       );
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
-        AiInvalidOutputException,
+        AiAttemptFailedException,
       );
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
@@ -440,7 +440,7 @@ describe('OllamaProvider', () => {
         .mockResolvedValueOnce(ollamaReply(bad));
 
       await expect(provider.generateReply(replyInput)).rejects.toThrow(
-        AiInvalidOutputException,
+        AiAttemptFailedException,
       );
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });

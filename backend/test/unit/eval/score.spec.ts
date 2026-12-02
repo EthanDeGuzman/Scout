@@ -1,5 +1,5 @@
 import { percentile, Prediction, Row, scoreRun } from '../../../eval/score';
-import { EmailCategory } from '../../../src/modules/emails/email-category.enum';
+import { EmailCategory } from '../../../src/domain/email-category';
 
 const email = {
   subject: 's',

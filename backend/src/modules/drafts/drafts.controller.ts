@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   ApiBadGatewayResponse,
   ApiBadRequestResponse,
@@ -62,5 +70,28 @@ export class DraftsController {
     @Body() body: UpdateDraftRequestDto,
   ): Promise<DraftDto> {
     return this.drafts.update(userId, params.id, body);
+  }
+
+  @Post('drafts/:id/save-to-outlook')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Create or update the Outlook draft for this reply',
+    description:
+      'Creates a reply draft in Outlook on the first save and updates it after that. If the draft was deleted in Outlook, a new one is created. Never sends.',
+  })
+  @ApiOkResponse({ type: DraftDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description:
+      'Outlook is not connected, needs reconnecting, or this draft is already being saved',
+  })
+  @ApiBadGatewayResponse({ type: ErrorResponseDto })
+  saveToOutlook(
+    @CurrentUser() userId: string,
+    @Param() params: IdParamDto,
+  ): Promise<DraftDto> {
+    return this.drafts.saveToOutlook(userId, params.id);
   }
 }

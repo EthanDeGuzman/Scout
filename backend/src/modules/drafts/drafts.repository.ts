@@ -20,6 +20,15 @@ export interface NewDraft {
   durationMs: number;
 }
 
+export interface DraftForSave {
+  /** The edit if there is one, else what the model wrote. */
+  text: string;
+  /** Set after the first save. */
+  graphDraftId: string | null;
+  /** The email being replied to, as Outlook knows it. */
+  graphMessageId: string;
+}
+
 @Injectable()
 export class DraftsRepository {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
@@ -92,6 +101,36 @@ export class DraftsRepository {
         WHERE user_id = $1 AND id = $2
         RETURNING ${DRAFT_COLUMNS}`,
       [userId, id, editedBody],
+    );
+    return rows[0] ?? null;
+  }
+
+  /** The text to save plus the two Outlook ids, in one read. */
+  async findForSave(userId: string, id: string): Promise<DraftForSave | null> {
+    const rows: DraftForSave[] = await this.dataSource.query(
+      `SELECT COALESCE(d.edited_body, d.generated_body) AS text,
+              d.graph_draft_id AS "graphDraftId",
+              e.graph_message_id AS "graphMessageId"
+         FROM reply_drafts d
+         JOIN emails e ON e.id = d.email_id
+        WHERE d.user_id = $1 AND d.id = $2`,
+      [userId, id],
+    );
+    return rows[0] ?? null;
+  }
+
+  async markSaved(
+    userId: string,
+    id: string,
+    graphDraftId: string,
+  ): Promise<DraftDto | null> {
+    // TypeORM returns [rows, affectedCount] for UPDATE.
+    const [rows]: [DraftDto[], number] = await this.dataSource.query(
+      `UPDATE reply_drafts
+          SET status = 'SAVED_TO_OUTLOOK', graph_draft_id = $3, updated_at = now()
+        WHERE user_id = $1 AND id = $2
+        RETURNING ${DRAFT_COLUMNS}`,
+      [userId, id, graphDraftId],
     );
     return rows[0] ?? null;
   }

@@ -148,7 +148,12 @@ describe('MsalService', () => {
       expect(login.url).toBe('https://login.example/authorize?x=1');
       expect(getAuthCodeUrl).toHaveBeenCalledWith(
         expect.objectContaining({
-          scopes: ['User.Read', 'Mail.Read', 'offline_access'],
+          scopes: [
+            'User.Read',
+            'Mail.Read',
+            'Mail.ReadWrite',
+            'offline_access',
+          ],
           redirectUri: settings.MS_REDIRECT_URI,
           codeChallengeMethod: 'S256',
           state: login.state,
@@ -156,11 +161,12 @@ describe('MsalService', () => {
       );
     });
 
-    it('never asks for Mail.Send or Mail.ReadWrite', async () => {
+    it('asks for Mail.ReadWrite (drafts) but never Mail.Send', async () => {
       await service.startLogin();
 
       const { scopes } = firstArg<{ scopes: string[] }>(getAuthCodeUrl);
-      expect(scopes.join(' ')).not.toMatch(/Send|ReadWrite/);
+      expect(scopes).toContain('Mail.ReadWrite');
+      expect(scopes.join(' ')).not.toMatch(/Send/);
     });
 
     it('sends the PKCE challenge, and keeps the verifier to itself', async () => {

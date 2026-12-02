@@ -259,6 +259,23 @@ describe('Drafts (e2e)', () => {
     });
   });
 
+  describe('POST /drafts/:id/save-to-outlook', () => {
+    it('returns 409 in demo mode, where no Outlook account is connected', async () => {
+      const draft = (await generate(emailId).expect(201)).body as DraftDto;
+
+      const res = await http()
+        .post(`/api/v1/drafts/${draft.id}/save-to-outlook`)
+        .expect(409);
+
+      expectErrorCode(res, 'OUTLOOK_RECONNECT_REQUIRED');
+      const [after]: { status: string }[] = await dataSource.query(
+        `SELECT status FROM reply_drafts WHERE id = $1`,
+        [draft.id],
+      );
+      expect(after.status).toBe('DRAFT');
+    });
+  });
+
   describe('PATCH /drafts/:id', () => {
     async function createDraft(): Promise<DraftDto> {
       return (await generate(emailId).expect(201)).body as DraftDto;

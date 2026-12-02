@@ -53,7 +53,7 @@ Built: `health`, `emails`, `classification`, `jobs`, `dashboard`, `profile`, `dr
 
 Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToUndefined` and `toBoolean` transforms. Move code there once two modules need it.
 
-External systems sit behind interfaces so tests can replace them with fakes. Ollama is behind `AIProvider`. Microsoft Graph is behind `MailSource`, and `GraphClient` is the one place that calls Graph. Tests fake MSAL and the mail source and run everything else for real.
+External systems sit behind interfaces so tests can replace them with fakes. Ollama is behind `AIProvider`. Microsoft Graph is behind `MailSource` (reading) and `MailWriter` (saving drafts), and `GraphClient` is the one place that calls Graph. Tests fake MSAL and the mail source and run everything else for real.
 
 ## 4. Request lifecycle
 
@@ -190,6 +190,7 @@ Everything runs inside the Nest process.
 - **Stored text.** Bodies are requested as plain text. `cleanBodyText` removes invisible padding characters and extra whitespace and keeps links whole. Before the model reads an email, `shortenUrls` cuts links over 80 characters to their site.
 - **GraphClient.** Retries 429 (`Retry-After`, failing fast above 30 seconds) and 503, 504 and network errors with jittered backoff, three attempts, idempotent requests only. One forced token refresh on 401. 30 second timeout. It calls only `graph.microsoft.com` and logs paths, never query strings or bodies.
 - **Reconnect.** If Microsoft refuses a refresh (for example `invalid_grant`) or the stored cache cannot be decrypted, the account becomes `NEEDS_RECONNECT` and API calls return 409 `OUTLOOK_RECONNECT_REQUIRED` until the user signs in again. Signing in with a different Microsoft account on an existing user clears the old delta link.
+- **Saving drafts.** `POST /drafts/:id/save-to-outlook` (`DraftsService.saveToOutlook`) goes through `MailWriter`. The first save calls `POST /me/messages/{id}/createReply` (never retried, so a lost response cannot leave two drafts), then PATCHes the draft body. The body is HTML: Scout's text, escaped and wrapped in `<div id="scout-reply">`, goes above the quoted original that `createReply` returned. If the PATCH fails, the new draft is deleted so a retry does not leave a duplicate. Later saves GET the draft and the Drafts folder id, swap only the `scout-reply` block (so the quote stays), and PATCH. The block's end is found by counting nested `<div>`s, because Outlook's editor wraps each typed line in its own. A 404, `isDraft: false` (already sent, which is never edited) or a `parentFolderId` other than Drafts (deleting in Outlook only moves the draft to Deleted Items) makes the service create a new draft and store the new id. If the database update fails after a new draft was created, the new draft is deleted, best effort. If Outlook removed the `scout-reply` block, the whole body is replaced and the quote is lost. An in-memory set, keyed by user and draft and claimed before the draft is read, rejects a second save of the same draft while one runs (409). Graph 403 `ErrorAccessDenied` becomes `OUTLOOK_RECONNECT_REQUIRED` (the user has not approved `Mail.ReadWrite`), and other Graph failures, including other 403s, become a 502 with a fixed message. All ids use `IdType="ImmutableId"`, like the sync.
 - New emails are inserted as `PENDING`. When sync finishes it emits `emails.synced`.
 - **Classification** runs through `POST /emails/classify-pending` and processes one email at a time, because Ollama handles one request at a time on a laptop. A listener for `emails.synced` (`@OnEvent`) classifies new emails after each sync, one batch per user at a time.
 - Emails are claimed in one SQL step: `UPDATE emails SET processing_status = 'PROCESSING' WHERE id = $1 AND user_id = $2 AND processing_status = 'PENDING' RETURNING ...`. No row back means someone else took it. `POST /emails/:id/classify` can also claim a `CLASSIFIED` or `FAILED` email to re-run it.
@@ -213,7 +214,7 @@ Sync and classification communicate through events, so the two modules do not ca
 | Ownership | Every repository query filters by `user_id` |
 | Email content | Stored as plain text, escaped by React, never logged |
 | AI output | Treated as untrusted: validated, never executed |
-| Permissions | No `Mail.Send`. `Mail.ReadWrite` only once draft saving is built |
+| Permissions | `User.Read`, `Mail.Read`, `Mail.ReadWrite` (drafts only) and `offline_access`. Never `Mail.Send`: Scout cannot send mail |
 | Secrets | Only in gitignored `.env` files (root for Docker, `backend/` for the API); only `.env.example` templates are committed. GitHub push protection on |
 | Swagger | Local only. Would be disabled or protected if deployed |
 | Data control | `POST /auth/microsoft/disconnect` deletes the local token cache and does not revoke the token at Microsoft. `DELETE /me` deletes the user and all data (403 in demo mode) |

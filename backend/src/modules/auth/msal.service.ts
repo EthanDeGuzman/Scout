@@ -18,8 +18,8 @@ import { GraphTokenSource } from '../../integrations/microsoft-graph/graph-token
 import { MicrosoftAccountStatus } from './microsoft-account-status.enum';
 import { MicrosoftAccountsRepository } from './microsoft-accounts.repository';
 
-/** Read-only mail. Mail.ReadWrite arrives with Milestone 7. Never Mail.Send. */
-const SCOPES = ['User.Read', 'Mail.Read', 'offline_access'];
+/** Read mail and manage drafts. Never Mail.Send: Scout does not send. */
+const SCOPES = ['User.Read', 'Mail.Read', 'Mail.ReadWrite', 'offline_access'];
 
 /** Errors that mean "Microsoft will not give us a token without the user". */
 const RECONNECT_ERROR_CODES = new Set([

@@ -1,5 +1,6 @@
 import { Controller, HttpCode, Param, Post, Put, Body } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
@@ -22,14 +23,15 @@ export class ClassificationController {
   constructor(private readonly classification: ClassificationService) {}
 
   @Post('classify-pending')
-  @HttpCode(200)
-  @ApiOperation({ summary: 'Classify all pending emails, one at a time' })
-  @ApiOkResponse({ type: ClassifyPendingResponseDto })
-  @ApiServiceUnavailableResponse({ type: ErrorResponseDto })
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Classify all pending emails in the background, one at a time',
+  })
+  @ApiAcceptedResponse({ type: ClassifyPendingResponseDto })
   classifyPending(
     @CurrentUser() userId: string,
   ): Promise<ClassifyPendingResponseDto> {
-    return this.classification.classifyPending(userId);
+    return this.classification.startPending(userId);
   }
 
   @Post(':id/classify')

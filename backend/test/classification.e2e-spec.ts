@@ -97,6 +97,18 @@ describe('Classification (e2e)', () => {
     );
   }
 
+  /** The batch runs in the background, so poll until the condition holds. */
+  async function waitFor(check: () => Promise<boolean>): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      if (await check()) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('Timed out waiting for the background batch');
+  }
+
+  const statusIs = async (id: string, status: string): Promise<boolean> =>
+    (await emailRow(id)).processing_status === status;
+
   const rowsFor = (emailId: string): Promise<ClassificationRow[]> =>
     dataSource.query(
       `SELECT source, category, confidence::float8 AS confidence, requires_action,
@@ -250,8 +262,8 @@ describe('Classification (e2e)', () => {
       // And the next batch leaves it alone.
       const batch = await request(app.getHttpServer())
         .post('/api/v1/emails/classify-pending')
-        .expect(200);
-      expect(batch.body).toEqual({ found: 0, classified: 0, failed: 0 });
+        .expect(202);
+      expect(batch.body).toEqual({ pending: 0 });
       expect(await rowsFor(id)).toHaveLength(1);
     });
 
@@ -395,7 +407,7 @@ describe('Classification (e2e)', () => {
   });
 
   describe('POST /api/v1/emails/classify-pending', () => {
-    it('classifies only this user’s pending emails', async () => {
+    it('answers 202 and classifies only this user’s pending emails in the background', async () => {
       const a = await insertEmail(demoUserId, 'a', 'PENDING');
       const b = await insertEmail(demoUserId, 'b', 'PENDING');
       const done = await insertEmail(demoUserId, 'done', 'CLASSIFIED');
@@ -404,22 +416,24 @@ describe('Classification (e2e)', () => {
 
       const res = await request(app.getHttpServer())
         .post('/api/v1/emails/classify-pending')
-        .expect(200);
+        .expect(202);
 
-      expect(res.body).toEqual({ found: 2, classified: 2, failed: 0 });
+      expect(res.body).toEqual({ pending: 2 });
+      await waitFor(
+        async () =>
+          (await statusIs(b, 'CLASSIFIED')) &&
+          (await statusIs(a, 'CLASSIFIED')),
+      );
       expect(classifyEmail).toHaveBeenCalledTimes(2);
-      expect((await emailRow(a)).processing_status).toBe('CLASSIFIED');
-      expect((await emailRow(b)).processing_status).toBe('CLASSIFIED');
       expect(await rowsFor(done)).toHaveLength(0); // untouched
       expect((await emailRow(others)).processing_status).toBe('PENDING');
     });
 
     it('does not classify the same email twice when two batches overlap', async () => {
-      // Both batches see [slow, fast]. One takes "slow"; the other takes "fast"
-      // and finishes it while the first is still busy. The first batch then
-      // reaches "fast", which is already done and must not be classified again.
-      await insertEmail(demoUserId, 'slow', 'PENDING');
-      await insertEmail(demoUserId, 'fast', 'PENDING');
+      // The second request arrives while the first batch runs, so it asks for a
+      // second pass instead of starting its own. That pass finds nothing left.
+      const slow = await insertEmail(demoUserId, 'slow', 'PENDING');
+      const fast = await insertEmail(demoUserId, 'fast', 'PENDING');
       classifyEmail.mockImplementation(async (email: { subject: string }) => {
         const delayMs = email.subject === 'Subject slow' ? 200 : 10;
         await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -431,45 +445,63 @@ describe('Classification (e2e)', () => {
         request(app.getHttpServer()).post('/api/v1/emails/classify-pending'),
       ]);
 
-      expect(first.status).toBe(200);
-      expect(second.status).toBe(200);
+      expect(first.status).toBe(202);
+      expect(second.status).toBe(202);
+      await waitFor(
+        async () =>
+          (await statusIs(slow, 'CLASSIFIED')) &&
+          (await statusIs(fast, 'CLASSIFIED')),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
       expect(classifyEmail).toHaveBeenCalledTimes(2); // not 3 or 4
     });
 
-    it('returns zeros when nothing is pending', async () => {
+    it('answers 202 with zero when nothing is pending', async () => {
       await insertEmail(demoUserId, 'done', 'CLASSIFIED');
 
       const res = await request(app.getHttpServer())
         .post('/api/v1/emails/classify-pending')
-        .expect(200);
+        .expect(202);
 
-      expect(res.body).toEqual({ found: 0, classified: 0, failed: 0 });
+      expect(res.body).toEqual({ pending: 0 });
+      await new Promise((resolve) => setTimeout(resolve, 50));
       expect(classifyEmail).not.toHaveBeenCalled();
     });
 
-    it('counts emails whose AI output was invalid as failed and carries on', async () => {
-      await insertEmail(demoUserId, 'a', 'PENDING');
-      await insertEmail(demoUserId, 'b', 'PENDING');
+    it('counts an invalid AI output as an attempt and carries on', async () => {
+      const a = await insertEmail(demoUserId, 'a', 'PENDING');
+      const b = await insertEmail(demoUserId, 'b', 'PENDING');
       classifyEmail
         .mockRejectedValueOnce(new AiAttemptFailedException())
         .mockResolvedValueOnce(aiResult);
 
-      const res = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .post('/api/v1/emails/classify-pending')
-        .expect(200);
+        .expect(202);
 
-      expect(res.body).toEqual({ found: 2, classified: 1, failed: 1 });
+      await waitFor(() => statusIs(b, 'CLASSIFIED'));
+      expect(await emailRow(a)).toMatchObject({
+        processing_status: 'PENDING',
+        processing_attempts: 1,
+      });
     });
 
-    it('returns 503 when the AI is unavailable and leaves the rest pending', async () => {
+    it('stops quietly when the AI is unavailable and leaves the rest pending', async () => {
       const a = await insertEmail(demoUserId, 'a', 'PENDING');
       const b = await insertEmail(demoUserId, 'b', 'PENDING');
       classifyEmail.mockRejectedValue(new AiUnavailableException());
 
       await request(app.getHttpServer())
         .post('/api/v1/emails/classify-pending')
-        .expect(503);
+        .expect(202);
 
+      await waitFor(async () => {
+        const rows = await Promise.all([a, b].map((id) => emailRow(id)));
+        return (
+          classifyEmail.mock.calls.length === 1 &&
+          rows.every((r) => r.processing_status === 'PENDING')
+        );
+      });
       expect(classifyEmail).toHaveBeenCalledTimes(1); // stopped at the first
       for (const id of [a, b]) {
         expect(await emailRow(id)).toMatchObject({
@@ -477,6 +509,24 @@ describe('Classification (e2e)', () => {
           processing_attempts: 0,
         });
       }
+    });
+
+    it('skips an email deleted while the AI was working on it', async () => {
+      const a = await insertEmail(demoUserId, 'a', 'PENDING');
+      const b = await insertEmail(demoUserId, 'b', 'PENDING');
+      classifyEmail.mockImplementation(async (email: { subject: string }) => {
+        if (email.subject === 'Subject a') {
+          await dataSource.query(`DELETE FROM emails WHERE id = $1`, [a]);
+        }
+        return aiResult;
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/v1/emails/classify-pending')
+        .expect(202);
+
+      await waitFor(() => statusIs(b, 'CLASSIFIED'));
+      expect(await rowsFor(a)).toHaveLength(0);
     });
   });
 

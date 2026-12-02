@@ -54,12 +54,36 @@ export class ClassificationRepository {
     return rows.map((r) => r.id);
   }
 
-  /** Save the model's answer and mark the email done, as one all-or-nothing step. */
+  /** How many of this user's emails are waiting to be classified. */
+  async countPending(userId: string): Promise<number> {
+    const rows: { count: number }[] = await this.dataSource.query(
+      `SELECT count(*)::int AS count FROM emails
+        WHERE user_id = $1 AND processing_status = 'PENDING'`,
+      [userId],
+    );
+    return rows[0].count;
+  }
+
+  /**
+   * Save the model's answer and mark the email done, as one all-or-nothing
+   * step. The UPDATE goes first: it locks the row, so a delete that arrives
+   * meanwhile waits for us. Returns false if the email is already gone.
+   */
   async saveResult(
     emailId: string,
     result: ClassificationResult,
-  ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+  ): Promise<boolean> {
+    return this.dataSource.transaction(async (manager) => {
+      const updated: [{ id: string }[], number] = await manager.query(
+        `UPDATE emails
+            SET processing_status = 'CLASSIFIED', processing_attempts = 0,
+                last_error = NULL, updated_at = now()
+          WHERE id = $1
+          RETURNING id`,
+        [emailId],
+      );
+      if (updated[0].length === 0) return false;
+
       await manager.query(
         `INSERT INTO email_classifications
            (email_id, source, category, confidence, requires_action, needs_review,
@@ -78,13 +102,7 @@ export class ClassificationRepository {
           result.durationMs,
         ],
       );
-      await manager.query(
-        `UPDATE emails
-            SET processing_status = 'CLASSIFIED', processing_attempts = 0,
-                last_error = NULL, updated_at = now()
-          WHERE id = $1`,
-        [emailId],
-      );
+      return true;
     });
   }
 

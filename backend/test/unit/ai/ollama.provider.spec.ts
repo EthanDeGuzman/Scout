@@ -332,6 +332,33 @@ describe('OllamaProvider', () => {
       );
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
+
+    it('counts an Ollama 5xx as a failed attempt, with no retry', async () => {
+      fetchSpy.mockResolvedValueOnce(ollamaReply('oops', 500));
+
+      await expect(provider.classifyEmail(email)).rejects.toMatchObject({
+        name: 'AiAttemptFailedException',
+        message: 'AI request failed',
+        serverError: true,
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not mark bad output as a server error', async () => {
+      fetchSpy.mockResolvedValueOnce(ollamaReply('not json'));
+
+      await expect(provider.classifyEmail(email)).rejects.toMatchObject({
+        serverError: false,
+      });
+    });
+
+    it('throws AiUnavailableException on an Ollama 4xx, such as a model that is not pulled', async () => {
+      fetchSpy.mockResolvedValueOnce(ollamaReply('no such model', 404));
+
+      await expect(provider.classifyEmail(email)).rejects.toThrow(
+        AiUnavailableException,
+      );
+    });
   });
 
   describe('generateReply', () => {
@@ -447,6 +474,16 @@ describe('OllamaProvider', () => {
       await expect(provider.generateReply(replyInput)).rejects.toThrow(
         AiUnavailableException,
       );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails a reply on an Ollama 5xx, with no retry', async () => {
+      fetchSpy.mockResolvedValueOnce(ollamaReply('oops', 500));
+
+      await expect(provider.generateReply(replyInput)).rejects.toMatchObject({
+        name: 'AiAttemptFailedException',
+        serverError: true,
+      });
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
   });

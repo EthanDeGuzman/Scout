@@ -19,6 +19,15 @@ const claimed: ClaimedEmail = {
   bodyText: 'Interested?',
 };
 
+/** A promise we resolve by hand, to hold a batch open. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
 const result: ClassificationResult = {
   category: EmailCategory.JOB_OPPORTUNITY,
   confidence: 0.9,
@@ -42,11 +51,13 @@ describe('ClassificationService', () => {
   let getById: jest.Mock;
   let classifyEmail: jest.Mock;
   let service: ClassificationService;
+  let warn: jest.SpyInstance;
 
   beforeEach(() => {
     repo = {
       claim: jest.fn(),
       findPendingIds: jest.fn(),
+      countPending: jest.fn(),
       saveResult: jest.fn(),
       markFailed: jest.fn(),
       release: jest.fn(),
@@ -54,6 +65,7 @@ describe('ClassificationService', () => {
       findStatus: jest.fn(),
       saveManualCategory: jest.fn(),
     };
+    repo.saveResult.mockResolvedValue(true);
     getById = jest.fn();
     classifyEmail = jest.fn();
 
@@ -62,7 +74,8 @@ describe('ClassificationService', () => {
       { getById } as unknown as EmailsService,
       { classifyEmail, generateReply: jest.fn() },
     );
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
 
   afterEach(() => {
@@ -141,6 +154,19 @@ describe('ClassificationService', () => {
         'e1',
         'AI request timed out',
       );
+    });
+
+    it('records the attempt and returns the email on an Ollama 5xx', async () => {
+      repo.claim.mockResolvedValue(claimed);
+      classifyEmail.mockRejectedValue(
+        new AiAttemptFailedException('AI request failed', true),
+      );
+      getById.mockResolvedValue({ id: 'e1' });
+
+      await expect(service.classifyOne('u1', 'e1')).resolves.toEqual({
+        id: 'e1',
+      });
+      expect(repo.markFailed).toHaveBeenCalledWith('e1', 'AI request failed');
     });
 
     it('releases the email without counting an attempt when the AI is unavailable', async () => {
@@ -236,6 +262,155 @@ describe('ClassificationService', () => {
       expect(repo.saveResult).toHaveBeenCalledTimes(1);
       expect(repo.release).toHaveBeenCalledWith('b');
       expect(repo.claim).toHaveBeenCalledTimes(2); // 'c' was never touched
+    });
+
+    it('counts an attempt on an Ollama 5xx, then stops so the rest keep theirs', async () => {
+      repo.findPendingIds.mockResolvedValue(['a', 'b']);
+      repo.claim.mockImplementation((_user: string, id: string) =>
+        Promise.resolve({ ...claimed, id }),
+      );
+      classifyEmail.mockRejectedValue(
+        new AiAttemptFailedException('AI request failed', true),
+      );
+
+      await expect(service.classifyPending('u1')).rejects.toThrow(
+        AiUnavailableException,
+      );
+
+      expect(repo.markFailed).toHaveBeenCalledTimes(1);
+      expect(repo.markFailed).toHaveBeenCalledWith('a', 'AI request failed');
+      expect(repo.release).not.toHaveBeenCalled();
+      expect(repo.claim).toHaveBeenCalledTimes(1); // 'b' was never touched
+    });
+  });
+
+  describe('a deleted email', () => {
+    it('is counted as neither classified nor failed, and nothing is rethrown', async () => {
+      repo.findPendingIds.mockResolvedValue(['a', 'b']);
+      repo.claim.mockImplementation((_user: string, id: string) =>
+        Promise.resolve({ ...claimed, id }),
+      );
+      classifyEmail.mockResolvedValue(result);
+      repo.saveResult.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      await expect(service.classifyPending('u1')).resolves.toEqual({
+        found: 2,
+        classified: 1,
+        failed: 0,
+      });
+      expect(repo.markFailed).not.toHaveBeenCalled();
+      expect(repo.release).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('runPending', () => {
+    beforeEach(() => {
+      repo.findPendingIds.mockResolvedValue([]);
+    });
+
+    it('classifies the pending emails of the user', async () => {
+      await service.runPending('user-1');
+
+      expect(repo.findPendingIds).toHaveBeenCalledTimes(1);
+      expect(repo.findPendingIds).toHaveBeenCalledWith('user-1');
+    });
+
+    it('runs a second batch when more arrives during the first, and only one more', async () => {
+      const first = deferred<string[]>();
+      repo.findPendingIds
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue([]);
+
+      const running = service.runPending('user-1');
+      await tick();
+      // Two more requests arrive while the first batch is still working.
+      await service.runPending('user-1');
+      await service.runPending('user-1');
+      expect(repo.findPendingIds).toHaveBeenCalledTimes(1); // never two at once
+
+      first.resolve([]);
+      await running;
+
+      expect(repo.findPendingIds).toHaveBeenCalledTimes(2);
+    });
+
+    it('never runs two batches at the same time for one user', async () => {
+      let active = 0;
+      let maxActive = 0;
+      repo.findPendingIds.mockImplementation(async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await tick();
+        active--;
+        return [];
+      });
+
+      await Promise.all([
+        service.runPending('user-1'),
+        service.runPending('user-1'),
+        service.runPending('user-1'),
+      ]);
+
+      expect(maxActive).toBe(1);
+    });
+
+    it('does not make one user wait for another', async () => {
+      const first = deferred<string[]>();
+      repo.findPendingIds.mockReturnValueOnce(first.promise);
+
+      const running = service.runPending('user-1');
+      await tick();
+      await service.runPending('user-2');
+
+      expect(repo.findPendingIds).toHaveBeenCalledWith('user-2');
+      first.resolve([]);
+      await running;
+    });
+
+    it('logs and swallows an error, leaving the emails pending', async () => {
+      repo.findPendingIds.mockRejectedValue(
+        new Error('AI service is unavailable'),
+      );
+
+      await expect(service.runPending('user-1')).resolves.toBeUndefined();
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('AI service is unavailable'),
+      );
+    });
+
+    it('can run again after an error', async () => {
+      repo.findPendingIds
+        .mockRejectedValueOnce(new Error('down'))
+        .mockResolvedValueOnce([]);
+
+      await service.runPending('user-1');
+      await service.runPending('user-1');
+
+      expect(repo.findPendingIds).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not repeat the batch forever when nothing new arrives', async () => {
+      await service.runPending('user-1');
+
+      expect(repo.findPendingIds).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('startPending', () => {
+    it('returns the pending count and starts the batch in the background', async () => {
+      const first = deferred<string[]>();
+      repo.countPending.mockResolvedValue(3);
+      repo.findPendingIds.mockReturnValue(first.promise);
+
+      await expect(service.startPending('u1')).resolves.toEqual({
+        pending: 3,
+      });
+      await tick();
+      expect(repo.findPendingIds).toHaveBeenCalledWith('u1');
+
+      first.resolve([]);
+      await tick();
     });
   });
 

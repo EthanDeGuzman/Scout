@@ -177,13 +177,23 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
           ...extra,
         }),
       });
-      if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}`);
+      if (!res.ok) {
+        // A 5xx is this request failing, so it counts as an attempt for the
+        // email. A 4xx (say, a model that isn't pulled) is a setup problem.
+        if (res.status >= 500) {
+          this.logger.error(`Ollama request failed: HTTP ${res.status}`);
+          throw new AiAttemptFailedException('AI request failed', true);
+        }
+        throw new Error(`Ollama returned HTTP ${res.status}`);
+      }
 
       const body = (await res.json()) as { message?: { content?: unknown } };
       return typeof body.message?.content === 'string'
         ? body.message.content
         : '';
     } catch (err) {
+      if (err instanceof AiAttemptFailedException) throw err;
+
       const reason = err instanceof Error ? err.message : 'unknown error';
       this.logger.error(`Ollama request failed: ${reason}`);
 

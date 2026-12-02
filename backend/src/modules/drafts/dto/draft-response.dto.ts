@@ -14,7 +14,12 @@ export class DraftDto {
     description: 'Your edit, if any',
   })
   editedBody!: string | null;
-  @ApiProperty({ enum: DraftStatus }) status!: DraftStatus;
+  @ApiProperty({
+    enum: DraftStatus,
+    description:
+      'SAVED_TO_OUTLOOK until you edit the draft, which sets it back to DRAFT',
+  })
+  status!: DraftStatus;
   @ApiProperty({ nullable: true, type: String }) graphDraftId!: string | null;
   @ApiProperty() modelName!: string;
   @ApiProperty() promptVersion!: string;

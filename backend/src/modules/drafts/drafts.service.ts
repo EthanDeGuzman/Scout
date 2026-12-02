@@ -128,7 +128,12 @@ export class DraftsService {
       const outlook = await this.upsertOutlookDraft(userId, draft);
       if (outlook.created) created = outlook;
 
-      const saved = await this.repo.markSaved(userId, id, outlook.id);
+      const saved = await this.repo.markSaved(
+        userId,
+        id,
+        outlook.id,
+        draft.text,
+      );
       if (!saved) throw new NotFoundException('Draft not found');
       return saved;
     } catch (error) {

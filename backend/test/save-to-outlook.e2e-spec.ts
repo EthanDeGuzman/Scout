@@ -190,6 +190,35 @@ describe('Save to Outlook (e2e)', () => {
       expect(res.body).toMatchObject({ graphDraftId: 'outlook-old' });
     });
 
+    it('goes back to DRAFT when edited, and the next save updates the same Outlook draft', async () => {
+      const id = await insertDraft(userId);
+      await save(id).expect(200);
+
+      const edited = await user
+        .patch(`/api/v1/drafts/${id}`)
+        .send({ editedBody: 'Changed my mind' })
+        .expect(200);
+
+      expect(edited.body).toMatchObject({
+        status: 'DRAFT',
+        graphDraftId: 'outlook-draft-1',
+      });
+
+      const res = await save(id).expect(200);
+
+      expect(updateReplyDraft).toHaveBeenCalledWith(
+        expect.anything(),
+        'outlook-draft-1',
+        'Changed my mind',
+        expect.any(String),
+      );
+      expect(createReplyDraft).toHaveBeenCalledTimes(1);
+      expect(res.body).toMatchObject({
+        status: 'SAVED_TO_OUTLOOK',
+        graphDraftId: 'outlook-draft-1',
+      });
+    });
+
     it('creates a new Outlook draft and replaces the id when the old one is gone', async () => {
       const id = await insertDraft(userId, { graphDraftId: 'outlook-old' });
       updateReplyDraft.mockResolvedValue(false);
@@ -321,6 +350,34 @@ describe('Save to Outlook (e2e)', () => {
       finish('outlook-draft-1');
       expect((await first).status).toBe(200);
       expect(createReplyDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays DRAFT when the text is edited while a save is running', async () => {
+      const id = await insertDraft(userId);
+      let finish!: (value: string) => void;
+      createReplyDraft.mockReturnValue(
+        new Promise<string>((resolve) => (finish = resolve)),
+      );
+
+      const first = save(id).then((r) => r);
+      await until(() => createReplyDraft.mock.calls.length > 0);
+      // Outlook is getting "Generated text", but the user has moved on.
+      await user
+        .patch(`/api/v1/drafts/${id}`)
+        .send({ editedBody: 'Edited during the save' })
+        .expect(200);
+
+      finish('outlook-draft-1');
+      const res = await first;
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        status: 'DRAFT',
+        graphDraftId: 'outlook-draft-1',
+      });
+      expect(await row(id)).toEqual({
+        status: 'DRAFT',
+        graph_draft_id: 'outlook-draft-1',
+      });
     });
   });
 });

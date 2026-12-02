@@ -89,6 +89,10 @@ export class DraftsRepository {
     );
   }
 
+  /**
+   * Store an edit. The Outlook copy is now out of date, so the status goes back
+   * to DRAFT. graph_draft_id stays, so the next save updates the same draft.
+   */
   async updateEditedBody(
     userId: string,
     id: string,
@@ -97,7 +101,7 @@ export class DraftsRepository {
     // TypeORM returns [rows, affectedCount] for UPDATE.
     const [rows]: [DraftDto[], number] = await this.dataSource.query(
       `UPDATE reply_drafts
-          SET edited_body = $3, updated_at = now()
+          SET edited_body = $3, status = 'DRAFT', updated_at = now()
         WHERE user_id = $1 AND id = $2
         RETURNING ${DRAFT_COLUMNS}`,
       [userId, id, editedBody],
@@ -119,18 +123,27 @@ export class DraftsRepository {
     return rows[0] ?? null;
   }
 
+  /**
+   * Records the Outlook id. `savedText` is what went to Outlook: if the draft
+   * was edited while the save ran, Outlook has the older text, so the status
+   * stays DRAFT. The id is kept either way, so the next save updates it.
+   */
   async markSaved(
     userId: string,
     id: string,
     graphDraftId: string,
+    savedText: string,
   ): Promise<DraftDto | null> {
     // TypeORM returns [rows, affectedCount] for UPDATE.
     const [rows]: [DraftDto[], number] = await this.dataSource.query(
       `UPDATE reply_drafts
-          SET status = 'SAVED_TO_OUTLOOK', graph_draft_id = $3, updated_at = now()
+          SET status = CASE
+                WHEN COALESCE(edited_body, generated_body) = $4
+                THEN 'SAVED_TO_OUTLOOK' ELSE 'DRAFT' END,
+              graph_draft_id = $3, updated_at = now()
         WHERE user_id = $1 AND id = $2
         RETURNING ${DRAFT_COLUMNS}`,
-      [userId, id, graphDraftId],
+      [userId, id, graphDraftId, savedText],
     );
     return rows[0] ?? null;
   }

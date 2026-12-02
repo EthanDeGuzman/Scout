@@ -233,7 +233,12 @@ describe('DraftsService', () => {
         expect.any(String),
       );
       expect(writer.updateReplyDraft).not.toHaveBeenCalled();
-      expect(repo.markSaved).toHaveBeenCalledWith('u1', 'd1', 'draft-new');
+      expect(repo.markSaved).toHaveBeenCalledWith(
+        'u1',
+        'd1',
+        'draft-new',
+        'My reply',
+      );
       expect(saved).toEqual({ id: 'd1', status: 'SAVED_TO_OUTLOOK' });
     });
 
@@ -252,7 +257,12 @@ describe('DraftsService', () => {
         expect.any(String),
       );
       expect(writer.createReplyDraft).not.toHaveBeenCalled();
-      expect(repo.markSaved).toHaveBeenCalledWith('u1', 'd1', 'draft-old');
+      expect(repo.markSaved).toHaveBeenCalledWith(
+        'u1',
+        'd1',
+        'draft-old',
+        'My reply',
+      );
     });
 
     it('creates a new draft and stores the new id when the old one is gone', async () => {
@@ -265,7 +275,12 @@ describe('DraftsService', () => {
       await service.saveToOutlook('u1', 'd1');
 
       expect(writer.createReplyDraft).toHaveBeenCalledTimes(1);
-      expect(repo.markSaved).toHaveBeenCalledWith('u1', 'd1', 'draft-new');
+      expect(repo.markSaved).toHaveBeenCalledWith(
+        'u1',
+        'd1',
+        'draft-new',
+        'My reply',
+      );
     });
 
     it('uses one client-request-id for all the Graph calls of a save', async () => {

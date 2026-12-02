@@ -1,0 +1,50 @@
+import type { ApiErrorBody, Me, SyncStatus } from './types'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details: unknown
+
+  constructor(status: number, code: string, message: string, details: unknown) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      credentials: 'include',
+      ...init,
+      headers: init.body
+        ? { 'Content-Type': 'application/json', ...init.headers }
+        : init.headers,
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the Scout API', null)
+  }
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as Partial<ApiErrorBody> | null
+    // The dev proxy answers 502/503/504 with a plain, non-JSON body when the backend is down.
+    const unreachable = !body?.error && [502, 503, 504].includes(res.status)
+    throw new ApiError(
+      res.status,
+      body?.error?.code ?? (unreachable ? 'UNREACHABLE' : 'UNKNOWN'),
+      body?.error?.message ??
+        (unreachable ? "Can't reach the Scout API. Is the backend running?" : res.statusText || 'Request failed'),
+      body?.error?.details ?? null,
+    )
+  }
+  if (res.status === 204) return undefined as T
+  return (await res.json()) as T
+}
+
+export const api = {
+  me: () => request<Me>('/auth/me'),
+  syncStatus: () => request<SyncStatus>('/sync/status'),
+}

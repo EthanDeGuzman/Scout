@@ -1,7 +1,7 @@
 import { FakeAIProvider } from '../../../src/ai/fake-ai.provider';
 import { validateReply } from '../../../src/ai/reply-validation';
-import { EmailCategory } from '../../../src/modules/emails/email-category.enum';
-import { ReplyTone } from '../../../src/modules/profile/reply-tone.enum';
+import { EmailCategory } from '../../../src/domain/email-category';
+import { ReplyTone } from '../../../src/domain/reply-tone.enum';
 
 const email = (subject: string, bodyText = '') => ({
   subject,

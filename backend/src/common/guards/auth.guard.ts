@@ -17,8 +17,6 @@ import { AuthenticatedRequest } from './authenticated-request';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  private demoUserId?: string;
-
   constructor(
     private readonly reflector: Reflector,
     private readonly config: ConfigService<EnvironmentVariables, true>,
@@ -45,8 +43,8 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
+  /** One indexed query per request. Not cached, so a re-seeded user is found. */
   private async getDemoUserId(): Promise<string> {
-    if (this.demoUserId) return this.demoUserId;
     const rows: { id: string }[] = await this.dataSource.query(
       `SELECT id FROM users WHERE email = $1`,
       [DEMO_USER_EMAIL],
@@ -56,6 +54,6 @@ export class AuthGuard implements CanActivate {
         'Demo user missing. Run npm run db:seed',
       );
     }
-    return (this.demoUserId = rows[0].id);
+    return rows[0].id;
   }
 }

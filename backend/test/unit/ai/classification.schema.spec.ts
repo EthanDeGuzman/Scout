@@ -6,7 +6,7 @@ import {
   EXTRACTED_FIELDS,
 } from '../../../src/ai/classification.schema';
 import { ClassificationResultDto } from '../../../src/ai/dto/classification-result.dto';
-import { EmailCategory } from '../../../src/modules/emails/email-category.enum';
+import { EmailCategory } from '../../../src/domain/email-category';
 
 const validSample = {
   category: 'JOB_OPPORTUNITY',

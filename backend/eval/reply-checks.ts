@@ -1,5 +1,5 @@
 import { EmailForAI, ProfileForAI } from '../src/ai/ai-provider.interface';
-import { ReplyTone } from '../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../src/domain/reply-tone.enum';
 
 // The limits the reply_v1 prompt asks for.
 export const MAX_WORDS = 150;

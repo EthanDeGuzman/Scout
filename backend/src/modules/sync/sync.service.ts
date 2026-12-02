@@ -22,8 +22,6 @@ import { EnvironmentVariables } from '../../config/env.validation';
 import { GraphRequestError } from '../../integrations/microsoft-graph/graph-request.error';
 import { GraphTokenSource } from '../../integrations/microsoft-graph/graph-token-source';
 import { MAIL_SOURCE } from '../../integrations/microsoft-graph/mail-source';
-import { MicrosoftAccountStatus } from '../auth/microsoft-account-status.enum';
-import { MicrosoftAccountsRepository } from '../auth/microsoft-accounts.repository';
 import { MsalService } from '../auth/msal.service';
 import { EmailsService } from '../emails/emails.service';
 import { SyncStatusResponseDto } from './dto/sync-status-response.dto';
@@ -56,7 +54,6 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly repository: SyncRepository,
     private readonly emails: EmailsService,
-    private readonly accounts: MicrosoftAccountsRepository,
     private readonly msal: MsalService,
     @Inject(MAIL_SOURCE) private readonly mail: MailSource,
     private readonly config: ConfigService<EnvironmentVariables, true>,
@@ -110,10 +107,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
     this.running.add(userId);
     let deltaLink: string | null;
     try {
-      const account = await this.accounts.find(userId);
-      if (!account || account.status !== MicrosoftAccountStatus.CONNECTED) {
-        throw new OutlookReconnectRequiredException();
-      }
+      await this.msal.assertConnected(userId);
       const state = await this.repository.tryStart(userId);
       if (!state) throw new ConflictException('A sync is already running');
       deltaLink = state.deltaLink;
@@ -296,7 +290,7 @@ export class SyncService implements OnModuleInit, OnModuleDestroy {
   /** The interval tick: sync every user whose Outlook login works. */
   private async syncEveryone(): Promise<void> {
     try {
-      for (const userId of await this.accounts.findConnectedUserIds()) {
+      for (const userId of await this.msal.findConnectedUserIds()) {
         try {
           await this.start(userId, false);
         } catch (error) {

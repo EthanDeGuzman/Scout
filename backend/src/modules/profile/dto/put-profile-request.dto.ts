@@ -13,7 +13,7 @@ import {
   Min,
 } from 'class-validator';
 import { trim } from '../../../common/dto/transforms';
-import { ReplyTone } from '../reply-tone.enum';
+import { ReplyTone } from '../../../domain/reply-tone.enum';
 
 // Trims every string in an array and drops blanks, so " TypeScript " and ""
 // don't end up in the profile.

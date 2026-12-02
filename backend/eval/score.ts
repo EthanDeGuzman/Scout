@@ -2,7 +2,7 @@ import {
   ClassificationResult,
   EmailForAI,
 } from '../src/ai/ai-provider.interface';
-import { EmailCategory } from '../src/modules/emails/email-category.enum';
+import { EmailCategory } from '../src/domain/email-category';
 
 /** One labelled email from a dataset file. */
 export interface Row extends EmailForAI {

@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { AiInvalidOutputException } from '../../ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../ai/ai-attempt-failed.exception';
 import { AI_PROVIDER } from '../../ai/ai-provider.interface';
 import type { AIProvider } from '../../ai/ai-provider.interface';
 import { OutlookReconnectRequiredException } from '../../common/errors/outlook-reconnect-required.exception';
@@ -15,8 +15,6 @@ import { GraphTokenSource } from '../../integrations/microsoft-graph/graph-token
 import { GraphRequestError } from '../../integrations/microsoft-graph/graph-request.error';
 import { MAIL_WRITER } from '../../integrations/microsoft-graph/mail-writer';
 import type { MailWriter } from '../../integrations/microsoft-graph/mail-writer';
-import { MicrosoftAccountStatus } from '../auth/microsoft-account-status.enum';
-import { MicrosoftAccountsRepository } from '../auth/microsoft-accounts.repository';
 import { MsalService } from '../auth/msal.service';
 import { ProfileRepository } from '../profile/profile.repository';
 import { DraftForSave, DraftsRepository } from './drafts.repository';
@@ -33,7 +31,6 @@ export class DraftsService {
   constructor(
     private readonly repo: DraftsRepository,
     private readonly profiles: ProfileRepository,
-    private readonly accounts: MicrosoftAccountsRepository,
     private readonly msal: MsalService,
     @Inject(AI_PROVIDER) private readonly ai: AIProvider,
     @Inject(MAIL_WRITER) private readonly writer: MailWriter,
@@ -63,7 +60,7 @@ export class DraftsService {
     } catch (err) {
       // AiUnavailableException passes through as a 503. Bad output becomes a
       // 502 with a fixed message, so no email text can leak into the error.
-      if (err instanceof AiInvalidOutputException) {
+      if (err instanceof AiAttemptFailedException) {
         throw new BadGatewayException(
           'The AI could not produce a valid reply. Try again.',
         );
@@ -117,18 +114,17 @@ export class DraftsService {
       if (!draft) throw new NotFoundException('Draft not found');
 
       // Demo mode has no Microsoft account, so it stops here with a 409.
-      const account = await this.accounts.find(userId);
-      if (!account) {
-        throw new OutlookReconnectRequiredException('Outlook is not connected');
-      }
-      if (account.status !== MicrosoftAccountStatus.CONNECTED) {
-        throw new OutlookReconnectRequiredException();
-      }
+      await this.msal.assertConnected(userId);
 
       const outlook = await this.upsertOutlookDraft(userId, draft);
       if (outlook.created) created = outlook;
 
-      const saved = await this.repo.markSaved(userId, id, outlook.id);
+      const saved = await this.repo.markSaved(
+        userId,
+        id,
+        outlook.id,
+        draft.text,
+      );
       if (!saved) throw new NotFoundException('Draft not found');
       return saved;
     } catch (error) {

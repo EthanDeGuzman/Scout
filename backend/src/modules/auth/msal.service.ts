@@ -134,10 +134,18 @@ export class MsalService {
     );
   }
 
-  private async getAccessTokenLocked(
-    userId: string,
-    forceRefresh: boolean,
-  ): Promise<string> {
+  /** Throws 409 unless the user has a Microsoft login that works. */
+  async assertConnected(userId: string): Promise<void> {
+    await this.connectedAccount(userId);
+  }
+
+  /** Ids of users whose Outlook login works, for the interval sync. */
+  findConnectedUserIds(): Promise<string[]> {
+    return this.accounts.findConnectedUserIds();
+  }
+
+  /** The user's account row, or a 409 if there is none or it needs a new login. */
+  private async connectedAccount(userId: string) {
     const row = await this.accounts.find(userId);
     if (!row) {
       throw new OutlookReconnectRequiredException('Outlook is not connected');
@@ -145,6 +153,14 @@ export class MsalService {
     if (row.status === MicrosoftAccountStatus.NEEDS_RECONNECT) {
       throw new OutlookReconnectRequiredException();
     }
+    return row;
+  }
+
+  private async getAccessTokenLocked(
+    userId: string,
+    forceRefresh: boolean,
+  ): Promise<string> {
+    const row = await this.connectedAccount(userId);
 
     let cache: string;
     try {

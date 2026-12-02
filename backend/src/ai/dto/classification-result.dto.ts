@@ -11,7 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { EmailCategory } from '../../modules/emails/email-category.enum';
+import { EmailCategory } from '../../domain/email-category';
 import {
   ClassificationResult,
   ExtractedDetails,

@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
-import { ReplyTone } from '../../profile/reply-tone.enum';
+import { ReplyTone } from '../../../domain/reply-tone.enum';
 
 export class GenerateDraftRequestDto {
   @ApiPropertyOptional({

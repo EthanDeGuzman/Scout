@@ -1,12 +1,5 @@
-import { EmailCategory } from '../modules/emails/email-category.enum';
+import { EmailCategory, JOB_CATEGORIES } from '../domain/email-category';
 import { EmailForAI, ExtractedDetails } from './ai-provider.interface';
-
-/** The only categories where job details mean anything. */
-export const JOB_CATEGORIES: ReadonlySet<EmailCategory> = new Set([
-  EmailCategory.JOB_OPPORTUNITY,
-  EmailCategory.INTERVIEW,
-  EmailCategory.APPLICATION_UPDATE,
-]);
 
 const NO_DETAILS: ExtractedDetails = {
   company: null,

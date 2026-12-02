@@ -13,7 +13,7 @@ import {
 } from '../src/ai/ai-provider.interface';
 import { AppModule } from '../src/app.module';
 import { DEMO_USER_EMAIL } from '../src/database/demo-user';
-import { ReplyTone } from '../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../src/domain/reply-tone.enum';
 import { checkReplyText, failedChecks, ReplyChecks } from './reply-checks';
 
 interface SeedEmail extends EmailForAI {

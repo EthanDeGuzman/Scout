@@ -65,13 +65,19 @@ describe('AuthGuard', () => {
     ]);
   });
 
-  it('looks the demo user up only once', async () => {
-    query.mockResolvedValue([{ id: 'user-1' }]);
+  it('picks up a re-seeded demo user, because the id is not cached', async () => {
+    query
+      .mockResolvedValueOnce([{ id: 'user-1' }])
+      .mockResolvedValueOnce([{ id: 'user-2' }]);
+    const first: Partial<AuthenticatedRequest> = {};
+    const second: Partial<AuthenticatedRequest> = {};
 
-    await guard.canActivate(contextFor({}));
-    await guard.canActivate(contextFor({}));
+    await guard.canActivate(contextFor(first));
+    await guard.canActivate(contextFor(second));
 
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(first.userId).toBe('user-1');
+    expect(second.userId).toBe('user-2');
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it('throws ServiceUnavailable when the demo user is not seeded', async () => {

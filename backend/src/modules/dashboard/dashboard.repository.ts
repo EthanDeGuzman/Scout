@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { LATEST_CLASSIFICATION } from '../../database/latest-classification';
-import { EmailCategory } from '../emails/email-category.enum';
+import { JOB_CATEGORIES } from '../../domain/email-category';
 import {
   EmailCountsDto,
   RecentEventDto,
@@ -10,11 +10,6 @@ import {
   UpcomingInterviewDto,
 } from './dto/dashboard-summary-response.dto';
 
-const JOB_RELATED_CATEGORIES = [
-  EmailCategory.JOB_OPPORTUNITY,
-  EmailCategory.INTERVIEW,
-  EmailCategory.APPLICATION_UPDATE,
-];
 const LIST_LIMIT = 10;
 
 @Injectable()
@@ -32,7 +27,7 @@ export class DashboardRepository {
               count(*) FILTER (WHERE c.needs_review)::int AS "needsReview"
          FROM emails e ${LATEST_CLASSIFICATION}
         WHERE e.user_id = $1`,
-      [userId, JOB_RELATED_CATEGORIES],
+      [userId, [...JOB_CATEGORIES]],
     );
     return rows[0];
   }

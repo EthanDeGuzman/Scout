@@ -7,3 +7,10 @@ export enum EmailCategory {
   NEWSLETTER = 'NEWSLETTER',
   OTHER = 'OTHER',
 }
+
+/** The only categories where job details mean anything. */
+export const JOB_CATEGORIES: ReadonlySet<EmailCategory> = new Set([
+  EmailCategory.JOB_OPPORTUNITY,
+  EmailCategory.INTERVIEW,
+  EmailCategory.APPLICATION_UPDATE,
+]);

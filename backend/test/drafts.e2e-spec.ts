@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import { AiInvalidOutputException } from '../src/ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../src/ai/ai-attempt-failed.exception';
 import {
   AI_PROVIDER,
   ReplyInput,
@@ -184,7 +184,7 @@ describe('Drafts (e2e)', () => {
     });
 
     it('returns 502 and stores nothing when the AI output is invalid', async () => {
-      generateReply.mockRejectedValue(new AiInvalidOutputException());
+      generateReply.mockRejectedValue(new AiAttemptFailedException());
 
       const res = await generate(emailId).expect(502);
 

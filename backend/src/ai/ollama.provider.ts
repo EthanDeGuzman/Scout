@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AiUnavailableException } from '../common/errors/ai-unavailable.exception';
 import { EnvironmentVariables } from '../config/env.validation';
-import { AiInvalidOutputException } from './ai-invalid-output.exception';
+import { AiAttemptFailedException } from './ai-attempt-failed.exception';
 import {
   AIProvider,
   ClassificationResult,
@@ -22,7 +22,11 @@ import { validateReply } from './reply-validation';
 import { shortenUrls } from './shorten-urls';
 
 const MAX_BODY_CHARS = 8000;
-const MAX_ATTEMPTS = 2; // the first try, plus one retry
+/**
+ * Replies run at temperature 0.7, so a retry can give a different answer.
+ * Classification runs at temperature 0, so it makes one attempt only.
+ */
+const REPLY_MAX_ATTEMPTS = 2; // the first try, plus one retry
 
 @Injectable()
 export class OllamaProvider implements AIProvider, OnModuleInit {
@@ -57,51 +61,47 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
   async classifyEmail(input: EmailForAI): Promise<ClassificationResult> {
     const startedAt = Date.now();
 
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const content = await this.chat(
-        [
-          { role: 'system', content: this.systemPrompt },
-          { role: 'user', content: this.buildUserMessage(input) },
-        ],
-        {
-          format: CLASSIFICATION_JSON_SCHEMA,
-          options: { temperature: 0, seed: 42, num_ctx: 8192 },
-        },
-      );
-      const parsed = await this.parseAndValidate(content);
+    const content = await this.chat(
+      [
+        { role: 'system', content: this.systemPrompt },
+        { role: 'user', content: this.buildUserMessage(input) },
+      ],
+      {
+        format: CLASSIFICATION_JSON_SCHEMA,
+        options: { temperature: 0, seed: 42, num_ctx: 8192 },
+      },
+    );
+    const parsed = await this.parseAndValidate(content);
 
-      if (parsed) {
-        const threshold = this.config.get('CLASSIFICATION_REVIEW_THRESHOLD', {
-          infer: true,
-        });
-        return {
-          category: parsed.category,
-          confidence: parsed.confidence,
-          requiresAction: parsed.requiresAction,
-          reason: parsed.reason,
-          extracted: keepJobDetailsOnly(
-            parsed.category,
-            groundExtraction(parsed.extracted, input),
-          ),
-          needsReview: parsed.confidence < threshold,
-          modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
-          promptVersion: this.promptVersion,
-          durationMs: Date.now() - startedAt,
-        };
-      }
-
+    if (!parsed) {
       // Never log the model's reply: it can contain email content.
-      this.logger.warn(
-        `Output failed validation (attempt ${attempt}/${MAX_ATTEMPTS})`,
-      );
+      this.logger.warn('Output failed validation');
+      throw new AiAttemptFailedException();
     }
 
-    throw new AiInvalidOutputException();
+    const threshold = this.config.get('CLASSIFICATION_REVIEW_THRESHOLD', {
+      infer: true,
+    });
+    return {
+      category: parsed.category,
+      confidence: parsed.confidence,
+      requiresAction: parsed.requiresAction,
+      reason: parsed.reason,
+      extracted: keepJobDetailsOnly(
+        parsed.category,
+        groundExtraction(parsed.extracted, input),
+      ),
+      needsReview: parsed.confidence < threshold,
+      modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
+      promptVersion: this.promptVersion,
+      durationMs: Date.now() - startedAt,
+    };
   }
+
   async generateReply(input: ReplyInput): Promise<ReplyResult> {
     const startedAt = Date.now();
 
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    for (let attempt = 1; attempt <= REPLY_MAX_ATTEMPTS; attempt++) {
       const content = await this.chat(
         [
           { role: 'system', content: this.replyPrompt },
@@ -123,11 +123,11 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
 
       // The problem is a short code, never the reply text.
       this.logger.warn(
-        `Reply failed validation: ${check.problem} (attempt ${attempt}/${MAX_ATTEMPTS})`,
+        `Reply failed validation: ${check.problem} (attempt ${attempt}/${REPLY_MAX_ATTEMPTS})`,
       );
     }
 
-    throw new AiInvalidOutputException();
+    throw new AiAttemptFailedException();
   }
 
   /** Profile, then the email (as data, in <email> tags), then the tone. */
@@ -177,20 +177,30 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
           ...extra,
         }),
       });
-      if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}`);
+      if (!res.ok) {
+        // A 5xx is this request failing, so it counts as an attempt for the
+        // email. A 4xx (say, a model that isn't pulled) is a setup problem.
+        if (res.status >= 500) {
+          this.logger.error(`Ollama request failed: HTTP ${res.status}`);
+          throw new AiAttemptFailedException('AI request failed', true);
+        }
+        throw new Error(`Ollama returned HTTP ${res.status}`);
+      }
 
       const body = (await res.json()) as { message?: { content?: unknown } };
       return typeof body.message?.content === 'string'
         ? body.message.content
         : '';
     } catch (err) {
+      if (err instanceof AiAttemptFailedException) throw err;
+
       const reason = err instanceof Error ? err.message : 'unknown error';
       this.logger.error(`Ollama request failed: ${reason}`);
 
       // Ollama is up but this email is too slow. Count it as a failed attempt
       // so one slow email can't block the queue forever.
       if ((err as { name?: unknown } | null)?.name === 'TimeoutError') {
-        throw new AiInvalidOutputException('AI request timed out');
+        throw new AiAttemptFailedException('AI request timed out');
       }
       throw new AiUnavailableException();
     }

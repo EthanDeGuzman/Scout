@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { PutProfileRequestDto } from './dto/put-profile-request.dto';
 import { ProfileResponseDto } from './dto/profile-response.dto';
-import { ReplyTone } from './reply-tone.enum';
+import { ReplyTone } from '../../domain/reply-tone.enum';
 
 const PROFILE_COLUMNS = `
   id, full_name AS "fullName", current_title AS "currentTitle",

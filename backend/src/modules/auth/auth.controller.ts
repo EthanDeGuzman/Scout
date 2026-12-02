@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   HttpCode,
@@ -67,7 +66,10 @@ export class AuthController {
       typeof state !== 'string' ||
       !safeEqual(state, pending.state)
     ) {
-      throw new BadRequestException('Invalid sign-in state');
+      // A browser navigation, so land on the frontend, not on a JSON error.
+      this.logger.warn('Sign-in callback rejected: invalid state');
+      res.redirect(this.frontendUrl('failed'));
+      return;
     }
     if (typeof error === 'string') {
       // The user said no, or Microsoft refused. Show nothing from the query.
@@ -75,11 +77,12 @@ export class AuthController {
       return;
     }
     if (typeof code !== 'string' || code === '') {
-      throw new BadRequestException('Missing authorisation code');
+      this.logger.warn('Sign-in callback rejected: missing code');
+      res.redirect(this.frontendUrl('failed'));
+      return;
     }
 
-    // This is a browser navigation, so a failure must land on the frontend,
-    // not on a raw JSON error page.
+    // Same here: a failure must land on the frontend, not on a raw JSON page.
     let userId: string;
     try {
       userId = await this.auth.completeLogin(code, pending.codeVerifier);

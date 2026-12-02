@@ -1,5 +1,5 @@
-import { EmailCategory } from '../modules/emails/email-category.enum';
-import { ReplyTone } from '../modules/profile/reply-tone.enum';
+import { EmailCategory } from '../domain/email-category';
+import { ReplyTone } from '../domain/reply-tone.enum';
 
 /** Injection token. Services use @Inject(AI_PROVIDER). */
 export const AI_PROVIDER = Symbol('AI_PROVIDER');
@@ -61,14 +61,15 @@ export interface ReplyResult {
 export interface AIProvider {
   /**
    * Classify one email. Throws AiUnavailableException if the model can't be
-   * reached, or AiInvalidOutputException if it keeps returning bad output.
+   * reached, or AiAttemptFailedException if the attempt fails (bad output, a
+   * timeout or an Ollama 5xx).
    */
   classifyEmail(input: EmailForAI): Promise<ClassificationResult>;
 
   /**
    * Write a reply draft. Throws AiUnavailableException if the model can't be
-   * reached, or AiInvalidOutputException if it keeps returning a reply that
-   * fails validation.
+   * reached, or AiAttemptFailedException if it keeps returning a reply that
+   * fails validation, times out or gets an Ollama 5xx (a 5xx is not retried).
    */
   generateReply(input: ReplyInput): Promise<ReplyResult>;
 }

@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile, reply drafting, Outlook login and sync. Saving drafts to Outlook and the frontend are described as designed, not built.
+> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile, reply drafting, Outlook login and sync, and saving drafts to Outlook. The frontend is described as designed, not built.
 
 ## 1. Overview
 
@@ -51,7 +51,7 @@ Each feature lives in `backend/src/modules/<feature>/`:
 
 Built: `health`, `emails`, `classification`, `jobs`, `dashboard`, `profile`, `drafts`, `auth`, `sync`.
 
-Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToUndefined` and `toBoolean` transforms. Move code there once two modules need it.
+Shared request helpers live in `backend/src/common/dto/`: `PaginationQueryDto`, `IdParamDto` (UUID route param) and the `trim`, `trimToNull` and `toBoolean` transforms. Move code there once two modules need it.
 
 External systems sit behind interfaces so tests can replace them with fakes. Ollama is behind `AIProvider`. Microsoft Graph is behind `MailSource` (reading) and `MailWriter` (saving drafts), and `GraphClient` is the one place that calls Graph. Tests fake MSAL and the mail source and run everything else for real.
 
@@ -137,7 +137,7 @@ export interface AIProvider {
 
 ### Calling Ollama
 
-`POST {OLLAMA_BASE_URL}/api/chat` with `stream: false`, `think: false` (thinking mode is slower and adds nothing here), a JSON Schema in `format` so replies have a fixed shape, `temperature: 0` and a fixed `seed` for repeatability, and `AbortSignal.timeout(OLLAMA_TIMEOUT_MS)`. The email body is cut to 8,000 characters. If Ollama is unreachable the API returns `503 AI_UNAVAILABLE`. A timeout is different: Ollama is up but too slow for that email, so it counts as a failed attempt (see section 8).
+`POST {OLLAMA_BASE_URL}/api/chat` with `stream: false`, `think: false` (thinking mode is slower and adds nothing here), a JSON Schema in `format` so replies have a fixed shape, `temperature: 0` and a fixed `seed` for repeatability, and `AbortSignal.timeout(OLLAMA_TIMEOUT_MS)`. The email body is cut to 8,000 characters. If Ollama is unreachable the API returns `503 AI_UNAVAILABLE`. A timeout is different: Ollama is up but too slow for that email, so it counts as a failed attempt (see section 8). So does a 5xx response. A 4xx response (for example a model that is not pulled) is a setup problem and returns `503 AI_UNAVAILABLE`.
 
 Replies use the same call with three changes: no `format` schema (a reply is plain text), `temperature: 0.7` with no seed so each regeneration differs, and the same timeout.
 
@@ -148,14 +148,14 @@ Prompts are versioned files in `backend/src/ai/prompts/` (`classify_v1.md` to `c
 ### Validation of model output
 
 1. `JSON.parse` the reply.
-2. Validate against `ClassificationResultDto`, which requires every field including `extracted`. Retry once on failure, then fail with `AiInvalidOutputException`.
+2. Validate against `ClassificationResultDto`, which requires every field including `extracted`. One attempt only: a reply that fails validation throws `AiAttemptFailedException`. There is no retry, because `temperature: 0` means greedy decoding, so the same input gives the same output.
 3. Null any extracted value that does not appear in the email text.
 4. Clear all extracted fields unless the category is `JOB_OPPORTUNITY`, `INTERVIEW` or `APPLICATION_UPDATE`.
 5. Set `needs_review` when confidence is below `CLASSIFICATION_REVIEW_THRESHOLD`.
 
 ### Validation of replies
 
-A reply must be non-empty, at most 3,000 characters, and free of placeholders such as `[Your Name]`, `{{name}}` or `<Your Name>` (`ai/reply-validation.ts`). A failing reply gets one retry. After that the provider throws `AiInvalidOutputException`, and the drafts service returns `502 UPSTREAM_ERROR` with a fixed message and stores nothing. The log holds a problem code, never the reply text. `PATCH /drafts/:id` only checks that an edit is non-empty and within the length limit.
+A reply must be non-empty, at most 3,000 characters, and free of placeholders such as `[Your Name]`, `{{name}}` or `<Your Name>` (`ai/reply-validation.ts`). A failing reply gets one retry. After that the provider throws `AiAttemptFailedException`, and the drafts service returns `502 UPSTREAM_ERROR` with a fixed message and stores nothing. A timeout or an Ollama 5xx also returns 502, without a retry; only an unreachable Ollama (or a 4xx) returns 503. The log holds a problem code, never the reply text. `PATCH /drafts/:id` only checks that an edit is non-empty and within the length limit.
 
 ### Prompt injection
 
@@ -192,10 +192,12 @@ Everything runs inside the Nest process.
 - **Reconnect.** If Microsoft refuses a refresh (for example `invalid_grant`) or the stored cache cannot be decrypted, the account becomes `NEEDS_RECONNECT` and API calls return 409 `OUTLOOK_RECONNECT_REQUIRED` until the user signs in again. Signing in with a different Microsoft account on an existing user clears the old delta link.
 - **Saving drafts.** `POST /drafts/:id/save-to-outlook` (`DraftsService.saveToOutlook`) goes through `MailWriter`. The first save calls `POST /me/messages/{id}/createReply` (never retried, so a lost response cannot leave two drafts), then PATCHes the draft body. The body is HTML: Scout's text, escaped and wrapped in `<div id="scout-reply">`, goes above the quoted original that `createReply` returned. If the PATCH fails, the new draft is deleted so a retry does not leave a duplicate. Later saves GET the draft and the Drafts folder id, swap only the `scout-reply` block (so the quote stays), and PATCH. The block's end is found by counting nested `<div>`s, because Outlook's editor wraps each typed line in its own. A 404, `isDraft: false` (already sent, which is never edited) or a `parentFolderId` other than Drafts (deleting in Outlook only moves the draft to Deleted Items) makes the service create a new draft and store the new id. If the database update fails after a new draft was created, the new draft is deleted, best effort. If Outlook removed the `scout-reply` block, the whole body is replaced and the quote is lost. An in-memory set, keyed by user and draft and claimed before the draft is read, rejects a second save of the same draft while one runs (409). Graph 403 `ErrorAccessDenied` becomes `OUTLOOK_RECONNECT_REQUIRED` (the user has not approved `Mail.ReadWrite`), and other Graph failures, including other 403s, become a 502 with a fixed message. All ids use `IdType="ImmutableId"`, like the sync.
 - New emails are inserted as `PENDING`. When sync finishes it emits `emails.synced`.
-- **Classification** runs through `POST /emails/classify-pending` and processes one email at a time, because Ollama handles one request at a time on a laptop. A listener for `emails.synced` (`@OnEvent`) classifies new emails after each sync, one batch per user at a time.
+- **Classification** processes one email at a time, because Ollama handles one request at a time on a laptop. `POST /emails/classify-pending` returns 202 with `{ pending }` and runs the batch in the background. A listener for `emails.synced` (`@OnEvent`) starts the same batch after each sync. Both call `ClassificationService.runPending`, which owns the guard: one batch per user at a time, held in two in-memory sets. A request that arrives while a batch runs sets a flag, and the running batch makes one more pass. `runPending` never rejects: on an error it logs and stops, and the emails stay `PENDING`.
 - Emails are claimed in one SQL step: `UPDATE emails SET processing_status = 'PROCESSING' WHERE id = $1 AND user_id = $2 AND processing_status = 'PENDING' RETURNING ...`. No row back means someone else took it. `POST /emails/:id/classify` can also claim a `CLASSIFIED` or `FAILED` email to re-run it.
-- A bad reply or a timeout counts as one attempt and sends the email back to `PENDING`. After 3 attempts it stays `FAILED` until someone re-runs it. An unreachable Ollama counts nothing: the email is released and the batch stops with a 503.
+- A bad reply, a timeout or an Ollama 5xx counts as one attempt and sends the email back to `PENDING`. After 3 attempts it stays `FAILED` until someone re-runs it. A 5xx also stops the batch: it usually means Ollama itself is in trouble (out of memory, a crashed runner), and carrying on would spend an attempt on every pending email. An unreachable Ollama (or a 4xx) counts nothing: the email is released and the batch stops. `POST /emails/:id/classify` answers 503 in that case, while a background batch only logs it.
+- An email deleted while the model works on it is skipped. Saving the result starts with `UPDATE emails ... RETURNING id`, which locks the row, and the insert runs only if a row came back. The email counts as neither classified nor failed.
 - An email that already has a classification returns to `CLASSIFIED` after a failed re-run, never `PENDING`. Otherwise the next batch would replace its earlier answer, including a manual correction.
+- Editing a draft (`PATCH /drafts/:id`) sets its status back to `DRAFT`, because the Outlook copy is now out of date. The Outlook draft id is kept, so the next save updates the same draft. A save only marks the draft `SAVED_TO_OUTLOOK` if its text still matches what was sent, so an edit made while a save runs keeps it `DRAFT`.
 - `PUT /emails/:id/category` returns 409 while the email is `PROCESSING`, so an AI result cannot land after a correction and replace it.
 - On startup, emails stuck in `PROCESSING` are reset to `PENDING`.
 - `app.enableShutdownHooks()` lets Nest stop intervals and close the database connection on `Ctrl+C`.
@@ -243,6 +245,7 @@ scout/
 |       |-- database/         data source, migrations, seed
 |       |-- common/           guards, decorators, filters, shared DTOs, crypto
 |       |-- ai/               provider interface, Ollama provider, prompts
+|       |-- domain/           enums shared across modules (email category, reply tone)
 |       |-- integrations/microsoft-graph/
 |       |-- modules/          feature modules
 |-- frontend/

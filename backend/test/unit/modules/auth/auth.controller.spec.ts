@@ -1,4 +1,4 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { EnvironmentVariables } from '../../../../src/config/env.validation';
@@ -124,51 +124,49 @@ describe('AuthController', () => {
 
   describe('callback: the state check', () => {
     it('rejects a wrong state, and does not exchange the code', async () => {
-      await expect(
-        callback({ code: 'c', state: 'wrong-state' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await callback({ code: 'c', state: 'wrong-state' });
 
       expect(auth.completeLogin).not.toHaveBeenCalled();
-      expect(redirect).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
       expect(session.userId).toBeUndefined();
     });
 
     it('rejects a missing state', async () => {
-      await expect(callback({ code: 'c' })).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
+      await callback({ code: 'c' });
+
       expect(auth.completeLogin).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
 
     it('rejects a state of the wrong type, such as a repeated query value', async () => {
-      await expect(
-        callback({ code: 'c', state: ['good-state', 'good-state'] }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await callback({ code: 'c', state: ['good-state', 'good-state'] });
+
+      expect(auth.completeLogin).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
 
     it('rejects a callback when no login was started in this session', async () => {
       session = makeSession(undefined);
       req = { session } as unknown as Request;
 
-      await expect(
-        callback({ code: 'c', state: 'good-state' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await callback({ code: 'c', state: 'good-state' });
+
       expect(auth.completeLogin).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
 
     it('lets each login attempt be used once only', async () => {
       await callback({ code: 'c', state: 'good-state' });
       // Same browser session, same state, second time. regenerate() gave it a
       // new session without the saved login data.
-      await expect(
-        callback({ code: 'c', state: 'good-state' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await callback({ code: 'c', state: 'good-state' });
 
       expect(auth.completeLogin).toHaveBeenCalledTimes(1);
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
 
     it('uses up the login data even when the state is wrong', async () => {
-      await callback({ code: 'c', state: 'wrong' }).catch(() => undefined);
+      await callback({ code: 'c', state: 'wrong' });
 
       expect(session.oauth).toBeUndefined();
     });
@@ -205,15 +203,17 @@ describe('AuthController', () => {
     });
 
     it('rejects a missing or empty code', async () => {
-      await expect(callback({ state: 'good-state' })).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
+      await callback({ state: 'good-state' });
+
+      expect(auth.completeLogin).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
 
     it('rejects a code that is not a string', async () => {
-      await expect(
-        callback({ code: ['a', 'b'], state: 'good-state' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await callback({ code: ['a', 'b'], state: 'good-state' });
+
+      expect(auth.completeLogin).not.toHaveBeenCalled();
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
   });
 
@@ -227,9 +227,10 @@ describe('AuthController', () => {
     });
 
     it('checks the state before it looks at an error', async () => {
-      await expect(
-        callback({ state: 'wrong', error: 'access_denied' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await callback({ state: 'wrong', error: 'access_denied' });
+
+      expect(redirect).toHaveBeenCalledTimes(1);
+      expect(redirect).toHaveBeenCalledWith(`${FRONTEND}/?login=failed`);
     });
 
     it('sends the browser to the frontend, not a JSON page, when the exchange fails', async () => {

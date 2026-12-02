@@ -7,10 +7,8 @@ import {
 import { OutlookReconnectRequiredException } from '../../../../src/common/errors/outlook-reconnect-required.exception';
 import { GraphRequestError } from '../../../../src/integrations/microsoft-graph/graph-request.error';
 import { MailWriter } from '../../../../src/integrations/microsoft-graph/mail-writer';
-import { MicrosoftAccountStatus } from '../../../../src/modules/auth/microsoft-account-status.enum';
-import { MicrosoftAccountsRepository } from '../../../../src/modules/auth/microsoft-accounts.repository';
 import { MsalService } from '../../../../src/modules/auth/msal.service';
-import { AiInvalidOutputException } from '../../../../src/ai/ai-invalid-output.exception';
+import { AiAttemptFailedException } from '../../../../src/ai/ai-attempt-failed.exception';
 import {
   EmailForAI,
   ReplyResult,
@@ -20,7 +18,7 @@ import { DraftsRepository } from '../../../../src/modules/drafts/drafts.reposito
 import { DraftsService } from '../../../../src/modules/drafts/drafts.service';
 import { ProfileResponseDto } from '../../../../src/modules/profile/dto/profile-response.dto';
 import { ProfileRepository } from '../../../../src/modules/profile/profile.repository';
-import { ReplyTone } from '../../../../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../../../../src/domain/reply-tone.enum';
 
 const email: EmailForAI = {
   subject: 'Backend role',
@@ -62,7 +60,7 @@ describe('DraftsService', () => {
   let findProfile: jest.Mock;
   let generateReply: jest.Mock;
   let classifyEmail: jest.Mock;
-  let findAccount: jest.Mock;
+  let assertConnected: jest.Mock;
   let forUser: jest.Mock;
   let writer: Record<keyof MailWriter, jest.Mock>;
   let service: DraftsService;
@@ -80,9 +78,7 @@ describe('DraftsService', () => {
     findProfile = jest.fn().mockResolvedValue(profile);
     generateReply = jest.fn().mockResolvedValue(reply);
     classifyEmail = jest.fn();
-    findAccount = jest
-      .fn()
-      .mockResolvedValue({ status: MicrosoftAccountStatus.CONNECTED });
+    assertConnected = jest.fn().mockResolvedValue(undefined);
     forUser = jest.fn().mockReturnValue(tokens);
     writer = {
       createReplyDraft: jest.fn(),
@@ -92,8 +88,7 @@ describe('DraftsService', () => {
     service = new DraftsService(
       repo as unknown as DraftsRepository,
       { findByUser: findProfile } as unknown as ProfileRepository,
-      { find: findAccount } as unknown as MicrosoftAccountsRepository,
-      { forUser } as unknown as MsalService,
+      { forUser, assertConnected } as unknown as MsalService,
       { generateReply, classifyEmail },
       writer,
     );
@@ -153,7 +148,7 @@ describe('DraftsService', () => {
     });
 
     it('turns invalid AI output into a BadGatewayException and stores nothing', async () => {
-      generateReply.mockRejectedValue(new AiInvalidOutputException());
+      generateReply.mockRejectedValue(new AiAttemptFailedException());
 
       await expect(service.generate('u1', 'e1', {})).rejects.toThrow(
         BadGatewayException,
@@ -233,7 +228,12 @@ describe('DraftsService', () => {
         expect.any(String),
       );
       expect(writer.updateReplyDraft).not.toHaveBeenCalled();
-      expect(repo.markSaved).toHaveBeenCalledWith('u1', 'd1', 'draft-new');
+      expect(repo.markSaved).toHaveBeenCalledWith(
+        'u1',
+        'd1',
+        'draft-new',
+        'My reply',
+      );
       expect(saved).toEqual({ id: 'd1', status: 'SAVED_TO_OUTLOOK' });
     });
 
@@ -252,7 +252,12 @@ describe('DraftsService', () => {
         expect.any(String),
       );
       expect(writer.createReplyDraft).not.toHaveBeenCalled();
-      expect(repo.markSaved).toHaveBeenCalledWith('u1', 'd1', 'draft-old');
+      expect(repo.markSaved).toHaveBeenCalledWith(
+        'u1',
+        'd1',
+        'draft-old',
+        'My reply',
+      );
     });
 
     it('creates a new draft and stores the new id when the old one is gone', async () => {
@@ -265,7 +270,12 @@ describe('DraftsService', () => {
       await service.saveToOutlook('u1', 'd1');
 
       expect(writer.createReplyDraft).toHaveBeenCalledTimes(1);
-      expect(repo.markSaved).toHaveBeenCalledWith('u1', 'd1', 'draft-new');
+      expect(repo.markSaved).toHaveBeenCalledWith(
+        'u1',
+        'd1',
+        'draft-new',
+        'My reply',
+      );
     });
 
     it('uses one client-request-id for all the Graph calls of a save', async () => {
@@ -291,23 +301,15 @@ describe('DraftsService', () => {
       expect(writer.createReplyDraft).not.toHaveBeenCalled();
     });
 
-    it('throws OutlookReconnectRequiredException without a Microsoft account (demo mode)', async () => {
-      findAccount.mockResolvedValue(null);
+    it('throws OutlookReconnectRequiredException when Outlook is not connected', async () => {
+      assertConnected.mockRejectedValue(
+        new OutlookReconnectRequiredException(),
+      );
 
       await expect(service.saveToOutlook('u1', 'd1')).rejects.toThrow(
         OutlookReconnectRequiredException,
       );
-      expect(writer.createReplyDraft).not.toHaveBeenCalled();
-    });
-
-    it('throws OutlookReconnectRequiredException when the account needs reconnecting', async () => {
-      findAccount.mockResolvedValue({
-        status: MicrosoftAccountStatus.NEEDS_RECONNECT,
-      });
-
-      await expect(service.saveToOutlook('u1', 'd1')).rejects.toThrow(
-        OutlookReconnectRequiredException,
-      );
+      expect(assertConnected).toHaveBeenCalledWith('u1');
       expect(writer.createReplyDraft).not.toHaveBeenCalled();
     });
 

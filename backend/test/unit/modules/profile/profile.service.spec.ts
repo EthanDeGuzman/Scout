@@ -3,7 +3,7 @@ import { PutProfileRequestDto } from '../../../../src/modules/profile/dto/put-pr
 import { ProfileResponseDto } from '../../../../src/modules/profile/dto/profile-response.dto';
 import { ProfileRepository } from '../../../../src/modules/profile/profile.repository';
 import { ProfileService } from '../../../../src/modules/profile/profile.service';
-import { ReplyTone } from '../../../../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../../../../src/domain/reply-tone.enum';
 
 const profile: ProfileResponseDto = {
   id: 'p1',

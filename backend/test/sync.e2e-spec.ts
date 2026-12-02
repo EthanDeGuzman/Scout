@@ -16,7 +16,7 @@ import {
 } from '../src/integrations/microsoft-graph/mail-source';
 import { MicrosoftAccountsRepository } from '../src/modules/auth/microsoft-accounts.repository';
 import { EmailsRepository } from '../src/modules/emails/emails.repository';
-import { EmailCategory } from '../src/modules/emails/email-category.enum';
+import { EmailCategory } from '../src/domain/email-category';
 import { createTestApp } from './helpers/create-test-app';
 import { Agent, createFakeMicrosoft, signIn } from './helpers/fake-microsoft';
 import { assertTestDatabase } from './helpers/seed';

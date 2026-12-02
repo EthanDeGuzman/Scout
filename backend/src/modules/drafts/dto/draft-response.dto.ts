@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ReplyTone } from '../../profile/reply-tone.enum';
+import { ReplyTone } from '../../../domain/reply-tone.enum';
 import { DraftStatus } from '../draft-status.enum';
 
 export class DraftDto {
@@ -14,7 +14,12 @@ export class DraftDto {
     description: 'Your edit, if any',
   })
   editedBody!: string | null;
-  @ApiProperty({ enum: DraftStatus }) status!: DraftStatus;
+  @ApiProperty({
+    enum: DraftStatus,
+    description:
+      'SAVED_TO_OUTLOOK until you edit the draft, which sets it back to DRAFT',
+  })
+  status!: DraftStatus;
   @ApiProperty({ nullable: true, type: String }) graphDraftId!: string | null;
   @ApiProperty() modelName!: string;
   @ApiProperty() promptVersion!: string;

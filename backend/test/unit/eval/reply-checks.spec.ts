@@ -5,7 +5,7 @@ import {
   MAX_WORDS_CONCISE,
   wordCount,
 } from '../../../eval/reply-checks';
-import { ReplyTone } from '../../../src/modules/profile/reply-tone.enum';
+import { ReplyTone } from '../../../src/domain/reply-tone.enum';
 
 const email = {
   subject: 'Interview Thursday',

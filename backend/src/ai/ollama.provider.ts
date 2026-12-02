@@ -22,7 +22,11 @@ import { validateReply } from './reply-validation';
 import { shortenUrls } from './shorten-urls';
 
 const MAX_BODY_CHARS = 8000;
-const MAX_ATTEMPTS = 2; // the first try, plus one retry
+/**
+ * Replies run at temperature 0.7, so a retry can give a different answer.
+ * Classification runs at temperature 0, so it makes one attempt only.
+ */
+const REPLY_MAX_ATTEMPTS = 2; // the first try, plus one retry
 
 @Injectable()
 export class OllamaProvider implements AIProvider, OnModuleInit {
@@ -57,51 +61,47 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
   async classifyEmail(input: EmailForAI): Promise<ClassificationResult> {
     const startedAt = Date.now();
 
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const content = await this.chat(
-        [
-          { role: 'system', content: this.systemPrompt },
-          { role: 'user', content: this.buildUserMessage(input) },
-        ],
-        {
-          format: CLASSIFICATION_JSON_SCHEMA,
-          options: { temperature: 0, seed: 42, num_ctx: 8192 },
-        },
-      );
-      const parsed = await this.parseAndValidate(content);
+    const content = await this.chat(
+      [
+        { role: 'system', content: this.systemPrompt },
+        { role: 'user', content: this.buildUserMessage(input) },
+      ],
+      {
+        format: CLASSIFICATION_JSON_SCHEMA,
+        options: { temperature: 0, seed: 42, num_ctx: 8192 },
+      },
+    );
+    const parsed = await this.parseAndValidate(content);
 
-      if (parsed) {
-        const threshold = this.config.get('CLASSIFICATION_REVIEW_THRESHOLD', {
-          infer: true,
-        });
-        return {
-          category: parsed.category,
-          confidence: parsed.confidence,
-          requiresAction: parsed.requiresAction,
-          reason: parsed.reason,
-          extracted: keepJobDetailsOnly(
-            parsed.category,
-            groundExtraction(parsed.extracted, input),
-          ),
-          needsReview: parsed.confidence < threshold,
-          modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
-          promptVersion: this.promptVersion,
-          durationMs: Date.now() - startedAt,
-        };
-      }
-
+    if (!parsed) {
       // Never log the model's reply: it can contain email content.
-      this.logger.warn(
-        `Output failed validation (attempt ${attempt}/${MAX_ATTEMPTS})`,
-      );
+      this.logger.warn('Output failed validation');
+      throw new AiAttemptFailedException();
     }
 
-    throw new AiAttemptFailedException();
+    const threshold = this.config.get('CLASSIFICATION_REVIEW_THRESHOLD', {
+      infer: true,
+    });
+    return {
+      category: parsed.category,
+      confidence: parsed.confidence,
+      requiresAction: parsed.requiresAction,
+      reason: parsed.reason,
+      extracted: keepJobDetailsOnly(
+        parsed.category,
+        groundExtraction(parsed.extracted, input),
+      ),
+      needsReview: parsed.confidence < threshold,
+      modelName: this.config.get('OLLAMA_MODEL', { infer: true }),
+      promptVersion: this.promptVersion,
+      durationMs: Date.now() - startedAt,
+    };
   }
+
   async generateReply(input: ReplyInput): Promise<ReplyResult> {
     const startedAt = Date.now();
 
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    for (let attempt = 1; attempt <= REPLY_MAX_ATTEMPTS; attempt++) {
       const content = await this.chat(
         [
           { role: 'system', content: this.replyPrompt },
@@ -123,7 +123,7 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
 
       // The problem is a short code, never the reply text.
       this.logger.warn(
-        `Reply failed validation: ${check.problem} (attempt ${attempt}/${MAX_ATTEMPTS})`,
+        `Reply failed validation: ${check.problem} (attempt ${attempt}/${REPLY_MAX_ATTEMPTS})`,
       );
     }
 

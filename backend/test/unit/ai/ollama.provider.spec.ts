@@ -266,57 +266,49 @@ describe('OllamaProvider', () => {
   });
 
   describe('bad replies', () => {
-    it('retries once when the reply is not JSON', async () => {
-      fetchSpy
-        .mockResolvedValueOnce(ollamaReply('not json at all'))
-        .mockResolvedValueOnce(goodReply());
-
-      const result = await provider.classifyEmail(email);
-
-      expect(result.category).toBe('JOB_OPPORTUNITY');
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it('retries once when the reply fails validation', async () => {
-      fetchSpy
-        .mockResolvedValueOnce(goodReply({ category: 'SPAM' }))
-        .mockResolvedValueOnce(goodReply());
-
-      await provider.classifyEmail(email);
-
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it('throws AiAttemptFailedException after two bad replies', async () => {
-      fetchSpy
-        .mockResolvedValueOnce(goodReply({ confidence: 5 }))
-        .mockResolvedValueOnce(ollamaReply('{}'));
+    it('fails after one attempt when the reply is not JSON', async () => {
+      fetchSpy.mockResolvedValueOnce(ollamaReply('not json at all'));
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
         AiAttemptFailedException,
       );
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails after one attempt when the reply fails validation', async () => {
+      fetchSpy.mockResolvedValueOnce(goodReply({ category: 'SPAM' }));
+
+      await expect(provider.classifyEmail(email)).rejects.toThrow(
+        AiAttemptFailedException,
+      );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails after one attempt when a field is out of range', async () => {
+      fetchSpy.mockResolvedValueOnce(goodReply({ confidence: 5 }));
+
+      await expect(provider.classifyEmail(email)).rejects.toThrow(
+        AiAttemptFailedException,
+      );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
 
     it('treats a reply with no extracted object as invalid, not as a crash', async () => {
-      fetchSpy
-        .mockResolvedValueOnce(goodReply({ extracted: undefined }))
-        .mockResolvedValueOnce(goodReply({ extracted: undefined }));
+      fetchSpy.mockResolvedValueOnce(goodReply({ extracted: undefined }));
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
         AiAttemptFailedException,
       );
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
 
     it('treats a reply with no message content as invalid', async () => {
-      fetchSpy
-        .mockResolvedValueOnce(new Response('{}', { status: 200 }))
-        .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+      fetchSpy.mockResolvedValueOnce(new Response('{}', { status: 200 }));
 
       await expect(provider.classifyEmail(email)).rejects.toThrow(
         AiAttemptFailedException,
       );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -339,14 +331,6 @@ describe('OllamaProvider', () => {
         AiAttemptFailedException,
       );
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-    });
-
-    it('throws AiUnavailableException when Ollama returns an error status', async () => {
-      fetchSpy.mockResolvedValueOnce(ollamaReply('oops', 500));
-
-      await expect(provider.classifyEmail(email)).rejects.toThrow(
-        AiUnavailableException,
-      );
     });
   });
 

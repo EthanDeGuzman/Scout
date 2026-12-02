@@ -4,14 +4,14 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook and the frontend are still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend is still to come (see [Roadmap](#roadmap)).
 
 ## Features
 
-- **Outlook sync:** pulls recent Inbox messages through Microsoft Graph, read-only. Sync fetches only what changed, then checks the last 30 days against Outlook so read flags and deletions stay correct.
+- **Outlook sync:** pulls recent Inbox messages through Microsoft Graph. Sync fetches only what changed, then checks the last 30 days against Outlook so read flags and deletions stay correct.
 - **AI classification:** labels each email (job opportunity, interview, rejection, and so on) and extracts company, role, location and salary, with a confidence score and a "needs review" flag.
 - **Job tracker:** turns emails into applications with a status and a timeline of interviews and notes.
-- **Reply drafting:** generates a draft in a chosen tone using your career profile. Drafts are only saved to Outlook when you click; Scout never sends email.
+- **Reply drafting:** generates a draft in a chosen tone using your career profile. Drafts are only saved to Outlook (as drafts in your Drafts folder) when you ask; Scout never sends email.
 - **Dashboard:** applications by status, upcoming interviews and recent activity.
 - **Demo mode:** a seeded demo user with fake emails, so the app works without a Microsoft account.
 
@@ -99,7 +99,7 @@ Scout works with personal Outlook.com accounts. Set `AUTH_MODE=microsoft` and th
 
 1. Create an app registration that allows personal Microsoft accounts only.
 2. Add a **Web** redirect URI: `http://localhost:3001/api/v1/auth/microsoft/callback`.
-3. Add the delegated permissions `User.Read` and `Mail.Read`.
+3. Add the delegated permissions `User.Read`, `Mail.Read` and `Mail.ReadWrite` (the last one lets Scout create drafts). Never add `Mail.Send`.
 4. Create a client secret and put it in `MS_CLIENT_SECRET`. Never commit it.
 
 Then, with the API running:
@@ -149,6 +149,23 @@ curl -X PATCH http://localhost:3001/api/v1/drafts/<draftId> \
 ```
 
 The tones are `PROFESSIONAL`, `FRIENDLY`, `ENTHUSIASTIC` and `CONCISE`. Leave out `tone` to use the one in your profile (`GET` and `PUT /profile`). Each `POST` makes a new draft and keeps the old ones. Your edit goes in its own field and never replaces the generated text. `POST` returns 409 when you have no profile, and 502 when the model keeps returning unusable replies. Scout never sends a draft.
+
+### Save a draft to Outlook
+
+Needs a connected Outlook account (`AUTH_MODE=microsoft`).
+
+```bash
+curl -X POST http://localhost:3001/api/v1/drafts/<draftId>/save-to-outlook \
+  -b cookies.txt
+```
+
+The first call creates a reply draft in your Outlook Drafts folder. It puts your text (the edit if you made one, otherwise the generated text) above the quoted original email, and stores the Outlook draft id. Later calls update that draft with the current text. If you deleted it in Outlook (even just to Deleted Items), moved it out of Drafts, or already sent it, the next call creates a new draft. You review and send it from Outlook yourself.
+
+Errors: 409 `OUTLOOK_RECONNECT_REQUIRED` when Outlook is not connected (always the case in demo mode), needs reconnecting, or has not approved `Mail.ReadWrite`; 404 when the draft, or the original email in Outlook, no longer exists; 502 when Outlook fails.
+
+**Upgrading from the read-only version:** sign in again at `/api/v1/auth/microsoft/login` and approve the new permission. Until then, **sync and saving both** return 409 `OUTLOOK_RECONNECT_REQUIRED`, because every token request now asks for `Mail.ReadWrite`.
+
+Editing a draft in Scout after saving does not change Outlook until you save again. If you edit the text in Outlook, the next save from Scout replaces Scout's reply text (the part above the quote) with Scout's current text, even if Outlook split it into several lines.
 
 ### API conventions
 
@@ -235,7 +252,7 @@ Scout can connect to a real mailbox, so:
 - [x] Job tracker and dashboard
 - [x] Career profile and reply drafting
 - [x] Outlook connection and sync
-- [ ] Save drafts to Outlook
+- [x] Save drafts to Outlook
 - [ ] Frontend
 - [ ] Polish and documentation
 

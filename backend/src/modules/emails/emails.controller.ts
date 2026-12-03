@@ -9,6 +9,7 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { IdParamDto } from '../../common/dto/id-param.dto';
+import { GetEmailHtmlResponseDto } from './dto/get-email-html-response.dto';
 import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { ListEmailsResponseDto } from './dto/list-emails-response.dto';
@@ -40,5 +41,21 @@ export class EmailsController {
     @Param() dto: IdParamDto,
   ): Promise<GetEmailResponseDto> {
     return this.emails.getById(userId, dto.id);
+  }
+
+  @Get(':id/html')
+  @ApiOperation({
+    summary: 'Get the original HTML of an email, fetched from Outlook',
+    description:
+      'Not stored by Scout. Returns { html: null } when there is nothing to show, and the client falls back to bodyText.',
+  })
+  @ApiOkResponse({ type: GetEmailHtmlResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  getHtml(
+    @CurrentUser() userId: string,
+    @Param() dto: IdParamDto,
+  ): Promise<GetEmailHtmlResponseDto> {
+    return this.emails.getHtml(userId, dto.id);
   }
 }

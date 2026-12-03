@@ -62,6 +62,16 @@ export class EmailsRepository {
     return rows[0] ?? null;
   }
 
+  /** The id Outlook uses for this email, or null if the user has no such email. */
+  async findGraphMessageId(userId: string, id: string): Promise<string | null> {
+    const rows: { graphMessageId: string }[] = await this.dataSource.query(
+      `SELECT graph_message_id AS "graphMessageId"
+         FROM emails WHERE user_id = $1 AND id = $2`,
+      [userId, id],
+    );
+    return rows[0]?.graphMessageId ?? null;
+  }
+
   private buildWhere(userId: string, f: ListEmailsRequestDto) {
     const conditions = ['e.user_id = $1'];
     const params: unknown[] = [userId];

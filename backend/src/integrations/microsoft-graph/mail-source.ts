@@ -65,6 +65,16 @@ export interface MailSource {
     graphMessageIds: string[],
     clientRequestId: string,
   ): Promise<string[]>;
+
+  /**
+   * The message's original HTML body, fetched when someone opens it. Scout does
+   * not store it. Null when the message no longer exists in Outlook.
+   */
+  fetchBodyHtml(
+    tokens: GraphTokenSource,
+    graphMessageId: string,
+    clientRequestId: string,
+  ): Promise<string | null>;
 }
 
 export const MAIL_SOURCE = Symbol('MAIL_SOURCE');

@@ -186,7 +186,12 @@ describe('Sync (e2e)', () => {
         fake
           .override(builder)
           .overrideProvider(MAIL_SOURCE)
-          .useValue({ fetchPage, listStates, confirmGone })
+          .useValue({
+            fetchPage,
+            listStates,
+            confirmGone,
+            fetchBodyHtml: jest.fn(),
+          })
           .overrideProvider(AI_PROVIDER)
           .useValue({ classifyEmail }),
     });

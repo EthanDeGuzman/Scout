@@ -46,6 +46,10 @@ export interface EmailListItem {
   confidence: number | null;
 }
 
+export interface EmailHtml {
+  html: string | null;
+}
+
 export interface Page<T> {
   data: T[];
   page: number;

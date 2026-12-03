@@ -1,16 +1,26 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { GetEmailHtmlResponseDto } from './dto/get-email-html-response.dto';
 import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { ListEmailsResponseDto } from './dto/list-emails-response.dto';
 import { EmailsRepository } from './emails.repository';
-import {
+import { OutlookReconnectRequiredException } from '../../common/errors/outlook-reconnect-required.exception';
+import { MAIL_SOURCE } from '../../integrations/microsoft-graph/mail-source';
+import type {
   MailMessage,
+  MailSource,
   MailState,
 } from '../../integrations/microsoft-graph/mail-source';
+import { MsalService } from '../auth/msal.service';
 
 @Injectable()
 export class EmailsService {
-  constructor(private readonly repo: EmailsRepository) {}
+  constructor(
+    private readonly repo: EmailsRepository,
+    private readonly msal: MsalService,
+    @Inject(MAIL_SOURCE) private readonly mailSource: MailSource,
+  ) {}
 
   async list(
     userId: string,
@@ -24,6 +34,33 @@ export class EmailsService {
     const email = await this.repo.findById(userId, id);
     if (!email) throw new NotFoundException('Email not found');
     return email;
+  }
+
+  /**
+   * The original HTML, fetched from Outlook when the email is opened. Anything
+   * that means "no HTML to show" (demo mode, Outlook not connected, a
+   * plain-text message, a message deleted in Outlook) returns null, so the
+   * caller falls back to the stored text. Real Graph failures still throw.
+   */
+  async getHtml(userId: string, id: string): Promise<GetEmailHtmlResponseDto> {
+    const graphMessageId = await this.repo.findGraphMessageId(userId, id);
+    if (!graphMessageId) throw new NotFoundException('Email not found');
+
+    try {
+      await this.msal.assertConnected(userId);
+    } catch (error) {
+      if (error instanceof OutlookReconnectRequiredException) {
+        return { html: null };
+      }
+      throw error;
+    }
+
+    const html = await this.mailSource.fetchBodyHtml(
+      this.msal.forUser(userId),
+      graphMessageId,
+      randomUUID(),
+    );
+    return { html };
   }
 
   saveSynced(

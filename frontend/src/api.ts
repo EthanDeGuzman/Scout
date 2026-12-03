@@ -6,6 +6,7 @@ import type {
   Draft,
   EmailCategory,
   EmailDetail,
+  EmailHtml,
   EmailFilters,
   EmailListItem,
   Job,
@@ -99,6 +100,7 @@ export const api = {
     }),
   createJob: (body: CreateJobBody) =>
     request<Job>("/jobs", { method: "POST", body: JSON.stringify(body) }),
+  emailHtml: (id: string) => request<EmailHtml>(`/emails/${id}/html`),
   drafts: (emailId: string) => request<Draft[]>(`/emails/${emailId}/drafts`),
   generateDraft: (emailId: string, tone: ReplyTone) =>
     request<Draft>(`/emails/${emailId}/drafts`, {

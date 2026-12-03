@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ClassificationCard } from "@/components/ClassificationCard";
-import { HighlightedText } from "@/components/HighlightedText";
+import { EmailBody } from "@/components/EmailBody";
 import { ApiError } from "@/api";
 import { initials } from "@/format";
 import { useEmail } from "@/hooks/useEmail";
@@ -95,9 +95,7 @@ export function EmailPage() {
 
       <ClassificationCard email={email} />
 
-      <div className="whitespace-pre-wrap text-sm leading-relaxed">
-        <HighlightedText text={email.bodyText} terms={terms} />
-      </div>
+      <EmailBody emailId={email.id} text={email.bodyText} terms={terms} />
 
       {email.processingStatus === "CLASSIFIED" && email.requiresAction && (
         <ReplyDraft email={email} />

@@ -449,4 +449,56 @@ describe('GraphMailService', () => {
       await expect(service.confirmGone(tokens, ['a'], 'x')).rejects.toThrow();
     });
   });
+
+  describe('fetchBodyHtml', () => {
+    it('asks for the HTML body of one message by its immutable id', async () => {
+      request.mockResolvedValue({
+        body: { contentType: 'html', content: '<p>Hi</p>' },
+      });
+
+      await expect(
+        service.fetchBodyHtml(tokens, 'AAMk/1=', 'req-1'),
+      ).resolves.toBe('<p>Hi</p>');
+
+      const [, url, opts] = call();
+      expect(url).toBe('/me/messages/AAMk%2F1%3D?$select=body');
+      expect(opts.headers.Prefer).toContain('IdType="ImmutableId"');
+      expect(opts.headers.Prefer).toContain('outlook.body-content-type="html"');
+      expect(opts.clientRequestId).toBe('req-1');
+    });
+
+    it('returns null for a plain-text message', async () => {
+      request.mockResolvedValue({
+        body: { contentType: 'text', content: 'Hi' },
+      });
+
+      await expect(
+        service.fetchBodyHtml(tokens, 'AAMk-1', 'req-1'),
+      ).resolves.toBeNull();
+    });
+
+    it('returns null when the message is gone from Outlook (404)', async () => {
+      request.mockRejectedValue(
+        new GraphRequestError(404, 'ErrorItemNotFound', null, 'req-1'),
+      );
+
+      await expect(
+        service.fetchBodyHtml(tokens, 'AAMk-1', 'req-1'),
+      ).resolves.toBeNull();
+    });
+
+    it('rethrows other Graph errors', async () => {
+      const failure = new GraphRequestError(
+        500,
+        'InternalServerError',
+        null,
+        'req-1',
+      );
+      request.mockRejectedValue(failure);
+
+      await expect(
+        service.fetchBodyHtml(tokens, 'AAMk-1', 'req-1'),
+      ).rejects.toBe(failure);
+    });
+  });
 });

@@ -171,6 +171,35 @@ export class GraphMailService implements MailSource {
     return gone;
   }
 
+  async fetchBodyHtml(
+    tokens: GraphTokenSource,
+    graphMessageId: string,
+    clientRequestId: string,
+  ): Promise<string | null> {
+    try {
+      const message = await this.graph.request<{
+        body?: { contentType?: string; content?: string | null } | null;
+      }>(
+        tokens,
+        `/me/messages/${encodeURIComponent(graphMessageId)}?$select=body`,
+        {
+          headers: {
+            Prefer: 'IdType="ImmutableId", outlook.body-content-type="html"',
+          },
+          clientRequestId,
+        },
+      );
+      // A plain-text message comes back as text even when HTML is asked for.
+      if (message.body?.contentType?.toLowerCase() !== 'html') return null;
+      return clean(message.body.content) || null;
+    } catch (error) {
+      if (error instanceof GraphRequestError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   /** Query options go on the first request only. The tokens carry them forward. */
   private firstUrl(since: Date): string {
     const filter = encodeURIComponent(

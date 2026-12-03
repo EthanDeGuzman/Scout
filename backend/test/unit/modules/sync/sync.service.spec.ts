@@ -103,7 +103,7 @@ describe('SyncService', () => {
         assertConnected,
         findConnectedUserIds,
       } as unknown as MsalService,
-      { fetchPage, listStates, confirmGone },
+      { fetchPage, listStates, confirmGone, fetchBodyHtml: jest.fn() },
       {
         get: (key: string) => settings[key],
       } as unknown as ConfigService<EnvironmentVariables, true>,

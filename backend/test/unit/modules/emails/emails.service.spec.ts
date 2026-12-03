@@ -1,4 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { OutlookReconnectRequiredException } from '../../../../src/common/errors/outlook-reconnect-required.exception';
+import { MailSource } from '../../../../src/integrations/microsoft-graph/mail-source';
+import { MsalService } from '../../../../src/modules/auth/msal.service';
 import { GetEmailResponseDto } from '../../../../src/modules/emails/dto/get-email-response.dto';
 import { ListEmailsRequestDto } from '../../../../src/modules/emails/dto/list-emails-request.dto';
 import { EmailListItemDto } from '../../../../src/modules/emails/dto/list-emails-response.dto';
@@ -8,15 +11,25 @@ import { EmailsService } from '../../../../src/modules/emails/emails.service';
 describe('EmailsService', () => {
   let findAll: jest.Mock;
   let findById: jest.Mock;
+  let findGraphMessageId: jest.Mock;
+  let assertConnected: jest.Mock;
+  let fetchBodyHtml: jest.Mock;
   let service: EmailsService;
 
   beforeEach(() => {
     findAll = jest.fn();
     findById = jest.fn();
-    service = new EmailsService({
-      findAll,
-      findById,
-    } as unknown as EmailsRepository);
+    findGraphMessageId = jest.fn();
+    assertConnected = jest.fn().mockResolvedValue(undefined);
+    fetchBodyHtml = jest.fn();
+    service = new EmailsService(
+      { findAll, findById, findGraphMessageId } as unknown as EmailsRepository,
+      {
+        assertConnected,
+        forUser: () => ({ getAccessToken: () => Promise.resolve('token') }),
+      } as unknown as MsalService,
+      { fetchBodyHtml } as unknown as MailSource,
+    );
   });
 
   describe('list', () => {
@@ -71,6 +84,62 @@ describe('EmailsService', () => {
 
       await expect(service.getById('user-1', 'missing')).rejects.toThrow(
         NotFoundException,
+      );
+    });
+  });
+
+  describe('getHtml', () => {
+    beforeEach(() => {
+      findGraphMessageId.mockResolvedValue('AAMk-1');
+    });
+
+    it('returns the HTML Outlook has for the email', async () => {
+      fetchBodyHtml.mockResolvedValue('<p>Hello</p>');
+
+      await expect(service.getHtml('user-1', 'e1')).resolves.toEqual({
+        html: '<p>Hello</p>',
+      });
+      expect(findGraphMessageId).toHaveBeenCalledWith('user-1', 'e1');
+      expect(fetchBodyHtml).toHaveBeenCalledWith(
+        expect.anything(),
+        'AAMk-1',
+        expect.any(String),
+      );
+    });
+
+    it('throws NotFoundException for an email the user does not have', async () => {
+      findGraphMessageId.mockResolvedValue(null);
+
+      await expect(service.getHtml('user-1', 'missing')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(fetchBodyHtml).not.toHaveBeenCalled();
+    });
+
+    it('returns null html when Outlook is not connected (demo mode)', async () => {
+      assertConnected.mockRejectedValue(
+        new OutlookReconnectRequiredException('Outlook is not connected'),
+      );
+
+      await expect(service.getHtml('user-1', 'e1')).resolves.toEqual({
+        html: null,
+      });
+      expect(fetchBodyHtml).not.toHaveBeenCalled();
+    });
+
+    it('returns null html when the message is plain text or gone from Outlook', async () => {
+      fetchBodyHtml.mockResolvedValue(null);
+
+      await expect(service.getHtml('user-1', 'e1')).resolves.toEqual({
+        html: null,
+      });
+    });
+
+    it('lets other errors through', async () => {
+      assertConnected.mockRejectedValue(new ConflictException('other'));
+
+      await expect(service.getHtml('user-1', 'e1')).rejects.toThrow(
+        ConflictException,
       );
     });
   });

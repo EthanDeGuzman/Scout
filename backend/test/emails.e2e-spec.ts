@@ -487,4 +487,34 @@ describe('Emails (e2e)', () => {
       expect(res.body).toMatchObject({ error: { code: 'NOT_FOUND' } });
     });
   });
+
+  describe('GET /api/v1/emails/:id/html', () => {
+    it('returns { html: null } in demo mode, where Outlook is not connected', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/emails/${interviewEmailId}/html`)
+        .expect(200);
+
+      expect(res.body).toEqual({ html: null });
+    });
+
+    it('returns 400 for an id that is not a UUID', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/emails/not-a-uuid/html')
+        .expect(400);
+    });
+
+    it('returns 404 for an email that does not exist', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/emails/00000000-0000-4000-8000-000000000000/html')
+        .expect(404);
+
+      expect(res.body).toMatchObject({ error: { code: 'NOT_FOUND' } });
+    });
+
+    it("returns 404, not 403, for another user's email", async () => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/emails/${otherUsersEmailId}/html`)
+        .expect(404);
+    });
+  });
 });

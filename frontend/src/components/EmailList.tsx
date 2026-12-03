@@ -1,4 +1,5 @@
 import { TriangleAlert } from "lucide-react";
+import { useMemo, type RefObject } from "react";
 import { NavLink } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -6,19 +7,24 @@ import { CategoryBadge } from "@/components/CategoryBadge";
 import { ApiError } from "@/api";
 import { formatListTime, initials } from "@/format";
 import { useEmails } from "@/hooks/useEmails";
+import { useInboxShortcuts } from "@/hooks/useInboxShortcuts";
 import { cn } from "@/lib/utils";
 import type { EmailFilters } from "@/types";
 
 export function EmailList({
   filters,
+  searchRef,
   onPage,
   onClear,
 }: {
   filters: EmailFilters;
+  searchRef: RefObject<HTMLInputElement | null>;
   onPage: (page: number) => void;
   onClear: () => void;
 }) {
   const { data, isPending, isError, error, refetch } = useEmails(filters);
+  const ids = useMemo(() => data?.data.map((e) => e.id) ?? [], [data]);
+  useInboxShortcuts(ids, searchRef);
   const hasFilters = Boolean(
     filters.q || filters.requiresAction || filters.needsReview,
   );

@@ -1,12 +1,23 @@
+import { lazy } from "react";
 import { Route, Routes } from "react-router";
 import { Layout } from "@/components/Layout";
 import { PagePlaceholder } from "@/components/PagePlaceholder";
 import { InboxPage } from "@/pages/InboxPage";
 import { EmailPage } from "@/pages/EmailPage";
-import { JobsPage } from "@/pages/JobsPage";
-import { JobDetailPage } from "@/pages/JobDetailPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { SettingsPage } from "@/pages/SettingsPage";
+
+// Loaded when first visited, so the first page load downloads less code.
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const JobsPage = lazy(() =>
+  import("@/pages/JobsPage").then((m) => ({ default: m.JobsPage })),
+);
+const JobDetailPage = lazy(() =>
+  import("@/pages/JobDetailPage").then((m) => ({ default: m.JobDetailPage })),
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 function App() {
   return (

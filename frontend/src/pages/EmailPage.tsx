@@ -59,7 +59,7 @@ export function EmailPage() {
     : [];
 
   return (
-    <article key={email.id} className="mx-auto max-w-3xl space-y-6 p-8">
+    <article key={email.id} className="mx-auto max-w-3xl space-y-6 p-5 xl:p-8">
       <header className="space-y-3">
         <h1 className="text-2xl font-semibold tracking-tight">
           {email.subject}

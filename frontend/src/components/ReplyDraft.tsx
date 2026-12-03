@@ -95,7 +95,7 @@ function DraftEditor({ draft, emailId }: { draft: Draft; emailId: string }) {
             : "Not saved to Outlook yet."}{" "}
           Scout never sends email. Written by {draft.modelName}.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" disabled={!isDirty || busy}>
             Save edits
           </Button>
@@ -121,7 +121,7 @@ export function ReplyDraft({ email }: { email: EmailDetail }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Reply draft</h2>
         <div
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
           role="group"
           aria-label="Write a reply in this tone"
         >

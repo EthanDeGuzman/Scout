@@ -35,7 +35,7 @@ export function InboxPage() {
   }
 
   return (
-    <div className="grid h-full grid-cols-[24rem_1fr]">
+    <div className="grid h-full grid-cols-[20rem_1fr] xl:grid-cols-[24rem_1fr]">
       <section
         aria-label="Emails"
         className="flex min-h-0 flex-col border-r bg-card"

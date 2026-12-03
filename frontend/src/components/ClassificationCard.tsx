@@ -93,7 +93,7 @@ export function ClassificationCard({ email }: { email: EmailDetail }) {
       {reason && <p className="mt-3 text-muted-foreground">{reason}</p>}
 
       {extracted && (
-        <dl className="mt-4 grid grid-cols-3 gap-x-6 gap-y-3">
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 xl:grid-cols-3 gap-y-3">
           <Field label="Company" value={extracted.company} />
           <Field label="Role" value={extracted.jobTitle} />
           <Field label="Location" value={extracted.location} />
@@ -101,7 +101,7 @@ export function ClassificationCard({ email }: { email: EmailDetail }) {
           <Field label="Recruiter" value={extracted.recruiterName} />
         </dl>
       )}
-      <div className="mt-4 flex items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <AddToTrackerButton email={email} />
         <CategorySelect email={email} />
       </div>

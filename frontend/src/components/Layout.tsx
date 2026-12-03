@@ -7,7 +7,7 @@ import {
   Settings,
   TriangleAlert,
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { api, ApiError } from "@/api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +15,8 @@ import { timeAgo } from "@/format";
 import { cn } from "@/lib/utils";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { SignInPage } from "@/pages/SignInPage";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CommandPalette } from "@/components/CommandPalette";
 
 // Shown in the sidebar button. Computed once at load, not during render.
@@ -40,6 +41,15 @@ export function Layout() {
       : "Outlook not connected";
 
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // The tab title names the page, so screen readers and the history list do too.
+  useEffect(() => {
+    const page = NAV.find((n) =>
+      n.end ? pathname === n.to : pathname.startsWith(n.to),
+    );
+    document.title = page ? `${page.label} · Scout` : "Scout";
+  }, [pathname]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -69,22 +79,23 @@ export function Layout() {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
       />
-      <div className="grid h-screen grid-cols-[224px_1fr] grid-rows-1 text-sm">
-        <aside className="flex flex-col gap-1 bg-sidebar p-3 text-sidebar-foreground">
-          <div className="flex items-center gap-2.5 px-2 pb-4 pt-1 font-semibold text-white">
+      <div className="grid h-screen grid-cols-[56px_1fr] lg:grid-cols-[224px_1fr] grid-rows-1 text-sm">
+        <aside className="flex min-w-0 flex-col gap-1 overflow-hidden bg-sidebar p-2 text-sidebar-foreground lg:p-3">
+          <div className="flex items-center gap-2.5 px-1 pb-4 pt-1 font-semibold text-white lg:px-2">
             <span className="grid size-6 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
               S
             </span>
-            Scout
+            <span className="hidden lg:inline">Scout</span>
           </div>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="mb-2 flex items-center gap-2 rounded-md border border-white/15 px-2.5 py-1.5 text-left text-white/70 hover:bg-white/5 hover:text-white"
+            aria-label="Search or run"
+            className="mb-2 flex items-center justify-center gap-2 rounded-md border border-white/15 px-2.5 py-1.5 text-left text-white/70 outline-none hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 lg:justify-start"
           >
             <Search className="size-4" aria-hidden />
-            <span className="flex-1">Search or run</span>
-            <kbd className="rounded bg-white/10 px-1.5 text-[11px]">
+            <span className="hidden flex-1 lg:inline">Search or run</span>
+            <kbd className="hidden rounded bg-white/10 px-1.5 text-[11px] lg:inline">
               {MOD} K
             </kbd>
           </button>
@@ -94,21 +105,23 @@ export function Layout() {
                 key={to}
                 to={to}
                 end={end}
+                aria-label={label}
+                title={label}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 font-medium",
+                    "flex items-center justify-center gap-2.5 rounded-md px-2.5 py-2 font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:justify-start",
                     isActive
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
                       : "hover:bg-white/5 hover:text-white",
                   )
                 }
               >
-                <Icon className="size-4" />
-                {label}
+                <Icon className="size-4" aria-hidden />
+                <span className="hidden lg:inline">{label}</span>
               </NavLink>
             ))}
           </nav>
-          <div className="mt-auto space-y-1 border-t border-white/10 px-2 pt-3 text-xs">
+          <div className="mt-auto hidden space-y-1 border-t border-white/10 px-2 pt-3 text-xs lg:block">
             {me.isPending ? (
               <Skeleton className="h-4 w-32 bg-white/10" />
             ) : (
@@ -118,6 +131,7 @@ export function Layout() {
                     "size-1.5 rounded-full",
                     connected ? "bg-emerald-400" : "bg-white/30",
                   )}
+                  aria-hidden
                 />
                 {outlookText}
               </div>
@@ -160,7 +174,15 @@ export function Layout() {
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-auto">
-            <Outlet />
+            <ErrorBoundary key={pathname}>
+              <Suspense
+                fallback={
+                  <Skeleton className="m-10 h-48" aria-label="Loading page" />
+                }
+              >
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         </main>
       </div>

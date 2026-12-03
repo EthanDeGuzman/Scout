@@ -89,7 +89,7 @@ describe('DraftsService', () => {
       repo as unknown as DraftsRepository,
       { findByUser: findProfile } as unknown as ProfileRepository,
       { forUser, assertConnected } as unknown as MsalService,
-      { generateReply, classifyEmail },
+      { generateReply, classifyEmail, checkHealth: jest.fn() },
       writer,
     );
   });

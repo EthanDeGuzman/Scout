@@ -274,4 +274,5 @@ A single-page React app in `frontend/`. It calls the API through the Vite proxy,
 - **Shortcuts:** `Cmd/Ctrl+K` opens the command palette. In the Inbox, `j` and `k` move between emails, `/` focuses search and `Esc` closes the open email. They are ignored while typing or when a dialog is open.
 - **Layout:** built for laptop widths and up. Below 1024px the sidebar shrinks to icons (each link keeps an accessible name and a tooltip). Phones are not supported.
 - **Loading and errors:** the Dashboard, Jobs and Settings pages load on first visit (`React.lazy`). An error boundary around each page shows a reload message instead of a blank screen. Every list and detail view has loading, empty and error states. The tab title names the page.
-- **Not built yet:** the Ollama status line (it needs `/health` to report Ollama), frontend tests and the CI job.
+- **Ollama status:** `GET /health` also reports `ai` (`up`, `down` or `model_missing`) by asking Ollama for its installed models (`/api/tags`, 2 second timeout). Only the database can make it return 503. The sidebar polls it every 30 seconds and shows "Ollama ready" or a warning.
+- **Not built yet:** frontend tests and the CI job.

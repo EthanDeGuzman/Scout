@@ -4,6 +4,7 @@ import type {
   CreateJobEventBody,
   DashboardSummary,
   Draft,
+  Health,
   EmailCategory,
   EmailDetail,
   EmailHtml,
@@ -89,6 +90,7 @@ export const api = {
     }),
   disconnectOutlook: () =>
     request<void>("/auth/microsoft/disconnect", { method: "POST" }),
+  health: () => request<Health>("/health"),
   syncStatus: () => request<SyncStatus>("/sync/status"),
   emails: (filters: EmailFilters) =>
     request<Page<EmailListItem>>(`/emails?${toQuery(filters)}`),

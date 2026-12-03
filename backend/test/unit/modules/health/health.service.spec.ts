@@ -1,14 +1,22 @@
 import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { AIProvider } from '../../../../src/ai/ai-provider.interface';
 import { HealthService } from '../../../../src/modules/health/health.service';
 
 describe('HealthService', () => {
   let query: jest.Mock;
+  let checkHealth: jest.Mock;
   let service: HealthService;
 
   beforeEach(() => {
     query = jest.fn();
-    service = new HealthService({ query } as unknown as DataSource);
+    checkHealth = jest.fn();
+    service = new HealthService(
+      { query } as unknown as DataSource,
+      {
+        checkHealth,
+      } as unknown as AIProvider,
+    );
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
 
@@ -38,5 +46,11 @@ describe('HealthService', () => {
     await jest.advanceTimersByTimeAsync(2000);
 
     await expect(result).resolves.toBe(false);
+  });
+
+  it('reports the AI provider status', async () => {
+    checkHealth.mockResolvedValue('model_missing');
+
+    await expect(service.checkAi()).resolves.toBe('model_missing');
   });
 });

@@ -58,7 +58,13 @@ export interface ReplyResult {
   durationMs: number;
 }
 
+/** up: reachable and the model is installed. */
+export type AiHealth = 'up' | 'down' | 'model_missing';
+
 export interface AIProvider {
+  /** A quick check that the model can be used. Never throws. */
+  checkHealth(): Promise<AiHealth>;
+
   /**
    * Classify one email. Throws AiUnavailableException if the model can't be
    * reached, or AiAttemptFailedException if the attempt fails (bad output, a

@@ -16,11 +16,16 @@ describe('Health (e2e)', () => {
       await app.close();
     });
 
-    it('GET /api/v1/health returns 200 with status ok', async () => {
-      await request(app.getHttpServer())
+    it('GET /api/v1/health returns 200 with the database and AI status', async () => {
+      // Ollama may or may not be running here. Either way the answer is 200.
+      const res = await request(app.getHttpServer())
         .get('/api/v1/health')
-        .expect(200)
-        .expect({ status: 'ok', database: 'up' });
+        .expect(200);
+
+      expect(res.body).toMatchObject({ status: 'ok', database: 'up' });
+      expect(['up', 'down', 'model_missing']).toContain(
+        (res.body as { ai: string }).ai,
+      );
     });
 
     it('an unknown route returns the standard error shape', async () => {

@@ -76,8 +76,10 @@ The API runs on http://localhost:3001 (change `PORT` in `backend/.env` if it is 
 
 ```bash
 curl http://localhost:3001/api/v1/health
-# {"status":"ok","database":"up"}
+# {"status":"ok","database":"up","ai":"up"}
 ```
+
+`ai` is `up`, `down` (Ollama not reachable) or `model_missing` (Ollama runs but the configured model is not pulled). It never changes the HTTP status, because Scout still works without it.
 
 Swagger UI is at http://localhost:3001/api/docs.
 

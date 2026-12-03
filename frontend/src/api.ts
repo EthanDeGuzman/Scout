@@ -125,4 +125,6 @@ export const api = {
   profile: () => request<Profile>("/profile"),
   saveProfile: (body: PutProfileBody) =>
     request<Profile>("/profile", { method: "PUT", body: JSON.stringify(body) }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  deleteAccount: () => request<void>("/me", { method: "DELETE" }),
 };

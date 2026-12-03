@@ -3,7 +3,17 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "no-restricted-imports": ["error", { "patterns": [{ "group": ["../*"], "message": "Use the @/ alias instead of ../ imports." }] }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["../*", "./*"],
+            "message": "Use the @/ alias instead of relative imports."
+          }
+        ]
+      }
+    ],
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   },
   "overrides": [

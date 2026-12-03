@@ -1,21 +1,136 @@
-export type AuthMode = 'demo' | 'microsoft'
-export type OutlookStatus = 'CONNECTED' | 'NEEDS_RECONNECT' | 'NOT_CONNECTED'
+export type AuthMode = "demo" | "microsoft";
+export type OutlookStatus = "CONNECTED" | "NEEDS_RECONNECT" | "NOT_CONNECTED";
 
 export interface Me {
-  id: string
-  email: string
-  displayName: string | null
-  authMode: AuthMode
-  outlookStatus: OutlookStatus
+  id: string;
+  email: string;
+  displayName: string | null;
+  authMode: AuthMode;
+  outlookStatus: OutlookStatus;
 }
 
 export interface SyncStatus {
-  status: 'SUCCESS' | 'FAILED' | 'RUNNING' | 'NEVER'
-  lastSyncedAt: string | null
-  lastError: string | null
-  lastErrorCode: string | null
+  status: "SUCCESS" | "FAILED" | "RUNNING" | "NEVER";
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  lastErrorCode: string | null;
 }
 
 export interface ApiErrorBody {
-  error: { code: string; message: string; details: unknown }
+  error: { code: string; message: string; details: unknown };
+}
+
+export type EmailCategory =
+  | "JOB_OPPORTUNITY"
+  | "INTERVIEW"
+  | "APPLICATION_UPDATE"
+  | "PROFESSIONAL"
+  | "PERSONAL"
+  | "NEWSLETTER"
+  | "OTHER";
+
+export type ProcessingStatus =
+  "PENDING" | "PROCESSING" | "CLASSIFIED" | "FAILED";
+
+export interface EmailListItem {
+  id: string;
+  subject: string;
+  senderName: string | null;
+  senderAddress: string;
+  receivedAt: string;
+  isRead: boolean;
+  processingStatus: ProcessingStatus;
+  category: EmailCategory | null;
+  requiresAction: boolean | null;
+  needsReview: boolean | null;
+  confidence: number | null;
+}
+
+export interface Page<T> {
+  data: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface ExtractedDetails {
+  company: string | null;
+  jobTitle: string | null;
+  location: string | null;
+  salary: string | null;
+  recruiterName: string | null;
+}
+
+export interface EmailDetail extends EmailListItem {
+  toAddresses: string | null;
+  bodyText: string;
+  reason: string | null;
+  extracted: ExtractedDetails | null;
+  lastError: string | null;
+}
+
+export interface EmailFilters {
+  page: number;
+  category?: EmailCategory;
+  requiresAction?: boolean;
+  needsReview?: boolean;
+  q?: string;
+}
+
+export type JobStatus =
+  | "DISCOVERED"
+  | "INTERESTED"
+  | "CONTACTED"
+  | "APPLIED"
+  | "INTERVIEW"
+  | "OFFER"
+  | "REJECTED"
+  | "WITHDRAWN";
+
+export interface Job {
+  id: string;
+  sourceEmailId: string | null;
+  companyName: string;
+  jobTitle: string;
+  location: string | null;
+  salaryText: string | null;
+  recruiterName: string | null;
+  recruiterEmail: string | null;
+  status: JobStatus;
+  notes: string | null;
+  appliedAt: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface CreateJobBody {
+  companyName: string;
+  jobTitle: string;
+  location?: string;
+  salaryText?: string;
+  recruiterName?: string;
+  recruiterEmail?: string;
+  status?: JobStatus;
+  notes?: string;
+  appliedAt?: string;
+  sourceEmailId?: string;
+}
+
+export type ReplyTone =
+  "PROFESSIONAL" | "FRIENDLY" | "ENTHUSIASTIC" | "CONCISE";
+export type DraftStatus = "DRAFT" | "SAVED_TO_OUTLOOK";
+
+export interface Draft {
+  id: string;
+  emailId: string;
+  tone: ReplyTone;
+  generatedBody: string;
+  editedBody: string | null;
+  status: DraftStatus;
+  graphDraftId: string | null;
+  modelName: string;
+  promptVersion: string;
+  durationMs: number;
+  createdAt: string;
+  updatedAt: string | null;
 }

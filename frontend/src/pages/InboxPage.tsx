@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ export function InboxPage() {
   const [chip, setChip] = useState<Chip>("all");
   const [page, setPage] = useState(1);
   const q = useDebouncedValue(search.trim());
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const filters: EmailFilters = {
     page,
@@ -43,9 +44,21 @@ export function InboxPage() {
           <h1 className="text-lg font-semibold">Inbox</h1>
           <Input
             type="search"
-            placeholder="Search subject or sender"
+            ref={searchRef}
+            placeholder="Search subject or sender ( / )"
             aria-label="Search emails"
+            aria-keyshortcuts="/"
             value={search}
+            onKeyDown={(e) => {
+              // Escape clears the search first, then leaves the box.
+              if (e.key !== "Escape") return;
+              if (search) {
+                setSearch("");
+                setPage(1);
+              } else {
+                e.currentTarget.blur();
+              }
+            }}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
@@ -69,7 +82,12 @@ export function InboxPage() {
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <EmailList filters={filters} onPage={setPage} onClear={clear} />
+          <EmailList
+            filters={filters}
+            searchRef={searchRef}
+            onPage={setPage}
+            onClear={clear}
+          />
         </div>
       </section>
       <section aria-label="Email" className="min-h-0 overflow-y-auto">

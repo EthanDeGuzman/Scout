@@ -4,13 +4,14 @@ import { PagePlaceholder } from "@/components/PagePlaceholder";
 import { InboxPage } from "@/pages/InboxPage";
 import { EmailPage } from "@/pages/EmailPage";
 import { JobsPage } from "@/pages/JobsPage";
-import { JobDetailPage } from "@/components/JobDetailPage";
+import { JobDetailPage } from "@/pages/JobDetailPage";
+import { DashboardPage } from "@/pages/DashboardPage";
 
 function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<PagePlaceholder title="Dashboard" />} />
+        <Route index element={<DashboardPage />} />
         <Route path="inbox" element={<InboxPage />}>
           <Route index element={<PagePlaceholder title="Select an email" />} />
           <Route path=":id" element={<EmailPage />} />

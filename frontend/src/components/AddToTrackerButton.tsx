@@ -1,18 +1,23 @@
+import { useState } from "react";
 import { Link } from "react-router";
+import { NewApplicationDialog } from "@/components/NewApplicationDialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAddToTracker } from "@/hooks/useAddToTracker";
 import type { EmailDetail } from "@/types";
 
 export function AddToTrackerButton({ email }: { email: EmailDetail }) {
   const add = useAddToTracker();
+  const [formOpen, setFormOpen] = useState(false);
+  const [createdId, setCreatedId] = useState<string | null>(null);
 
-  // A job needs a company and a role. Without both there is nothing sensible to add.
-  if (!email.extracted?.company || !email.extracted.jobTitle) return null;
+  const company = email.extracted?.company ?? "";
+  const jobTitle = email.extracted?.jobTitle ?? "";
+  const jobId = add.data?.id ?? createdId;
 
-  if (add.data) {
+  if (jobId) {
     return (
       <Link
-        to={`/jobs/${add.data.id}`}
+        to={`/jobs/${jobId}`}
         className={buttonVariants({ variant: "outline" })}
       >
         View in tracker
@@ -20,9 +25,29 @@ export function AddToTrackerButton({ email }: { email: EmailDetail }) {
     );
   }
 
+  // Both found: one click. Otherwise ask the user to fill in the gaps.
+  if (company && jobTitle) {
+    return (
+      <Button onClick={() => add.mutate(email)} disabled={add.isPending}>
+        {add.isPending ? "Adding…" : "Add to job tracker"}
+      </Button>
+    );
+  }
+
   return (
-    <Button onClick={() => add.mutate(email)} disabled={add.isPending}>
-      {add.isPending ? "Adding…" : "Add to job tracker"}
-    </Button>
+    <>
+      <Button onClick={() => setFormOpen(true)}>Add to job tracker…</Button>
+      <NewApplicationDialog
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        initialValues={{
+          companyName: company,
+          jobTitle,
+          location: email.extracted?.location ?? "",
+        }}
+        sourceEmailId={email.id}
+        onCreated={(job) => setCreatedId(job.id)}
+      />
+    </>
   );
 }

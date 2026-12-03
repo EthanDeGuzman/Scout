@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { timeAgo } from "@/format";
 import { cn } from "@/lib/utils";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
+import { SignInPage } from "@/pages/SignInPage";
 
 const NAV = [
   { to: "/", label: "Dashboard", end: true, icon: LayoutDashboard },
@@ -32,6 +33,11 @@ export function Layout() {
       ? "Outlook needs reconnecting"
       : "Outlook not connected";
 
+  // Not signed in (microsoft mode): show the sign-in screen instead of the app.
+  if (me.error instanceof ApiError && me.error.status === 401) {
+    return <SignInPage />;
+  }
+  
   return (
     <>
       <a

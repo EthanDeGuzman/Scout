@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend has the Inbox, Jobs, Dashboard and Settings screens. Polish and frontend CI are still to do (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend has the Inbox, Jobs, Dashboard and Settings screens. Frontend tests are still to do (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -258,7 +258,8 @@ Scout can connect to a real mailbox, so:
 - [x] Outlook connection and sync
 - [x] Save drafts to Outlook
 - [x] Frontend: Inbox, Jobs, Dashboard and Settings
-- [ ] Frontend polish (shortcuts, command palette, responsive, accessibility) and CI
+- [x] Frontend polish (shortcuts, command palette, responsive, accessibility) and CI
+- [ ] Frontend tests (Vitest and React Testing Library)
 - [ ] Documentation and screenshots
 
 ## License

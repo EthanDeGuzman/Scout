@@ -1,29 +1,35 @@
-import { useQuery } from '@tanstack/react-query'
-import { Briefcase, Inbox, LayoutDashboard, Settings, TriangleAlert } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router'
-import { api, ApiError } from '@/api'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Skeleton } from '@/components/ui/skeleton'
-import { timeAgo } from '@/format'
-import { cn } from '@/lib/utils'
+import { useQuery } from "@tanstack/react-query";
+import {
+  Briefcase,
+  Inbox,
+  LayoutDashboard,
+  Settings,
+  TriangleAlert,
+} from "lucide-react";
+import { NavLink, Outlet } from "react-router";
+import { api, ApiError } from "@/api";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { timeAgo } from "@/format";
+import { cn } from "@/lib/utils";
 
 const NAV = [
-  { to: '/', label: 'Dashboard', end: true, icon: LayoutDashboard },
-  { to: '/inbox', label: 'Inbox', end: false, icon: Inbox },
-  { to: '/jobs', label: 'Jobs', end: false, icon: Briefcase },
-  { to: '/settings', label: 'Settings', end: false, icon: Settings },
-]
+  { to: "/", label: "Dashboard", end: true, icon: LayoutDashboard },
+  { to: "/inbox", label: "Inbox", end: false, icon: Inbox },
+  { to: "/jobs", label: "Jobs", end: false, icon: Briefcase },
+  { to: "/settings", label: "Settings", end: false, icon: Settings },
+];
 
 export function Layout() {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me })
-  const sync = useQuery({ queryKey: ['sync-status'], queryFn: api.syncStatus })
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const sync = useQuery({ queryKey: ["sync-status"], queryFn: api.syncStatus });
 
-  const connected = me.data?.outlookStatus === 'CONNECTED'
+  const connected = me.data?.outlookStatus === "CONNECTED";
   const outlookText = connected
-    ? 'Outlook connected'
-    : me.data?.outlookStatus === 'NEEDS_RECONNECT'
-      ? 'Outlook needs reconnecting'
-      : 'Outlook not connected'
+    ? "Outlook connected"
+    : me.data?.outlookStatus === "NEEDS_RECONNECT"
+      ? "Outlook needs reconnecting"
+      : "Outlook not connected";
 
   return (
     <>
@@ -36,7 +42,9 @@ export function Layout() {
       <div className="grid h-screen grid-cols-[224px_1fr] grid-rows-1 text-sm">
         <aside className="flex flex-col gap-1 bg-sidebar p-3 text-sidebar-foreground">
           <div className="flex items-center gap-2.5 px-2 pb-4 pt-1 font-semibold text-white">
-            <span className="grid size-6 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">S</span>
+            <span className="grid size-6 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
+              S
+            </span>
             Scout
           </div>
           <nav aria-label="Main" className="flex flex-col gap-1">
@@ -47,8 +55,10 @@ export function Layout() {
                 end={end}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-2.5 rounded-md px-2.5 py-2 font-medium',
-                    isActive ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-white/5 hover:text-white',
+                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 font-medium",
+                    isActive
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                      : "hover:bg-white/5 hover:text-white",
                   )
                 }
               >
@@ -62,22 +72,36 @@ export function Layout() {
               <Skeleton className="h-4 w-32 bg-white/10" />
             ) : (
               <div className="flex items-center gap-2">
-                <span className={cn('size-1.5 rounded-full', connected ? 'bg-emerald-400' : 'bg-white/30')} />
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    connected ? "bg-emerald-400" : "bg-white/30",
+                  )}
+                />
                 {outlookText}
               </div>
             )}
             <div className="text-white/50 tabular-nums">
-              {sync.data?.lastSyncedAt ? `Last sync ${timeAgo(sync.data.lastSyncedAt)}` : 'Not synced yet'}
+              {sync.data?.lastSyncedAt
+                ? `Last sync ${timeAgo(sync.data.lastSyncedAt)}`
+                : "Not synced yet"}
             </div>
           </div>
         </aside>
-        <main id="main" tabIndex={-1} className="min-w-0 overflow-auto outline-none">
-          {me.data?.authMode === 'demo' && (
+        <main
+          id="main"
+          tabIndex={-1}
+          className="flex min-w-0 flex-col overflow-hidden outline-none"
+        >
+          {me.data?.authMode === "demo" && (
             <div className="px-10 pt-4">
               <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                 <TriangleAlert />
                 <AlertTitle>Demo mode</AlertTitle>
-                <AlertDescription>Showing seeded sample data. Sync and Save to Outlook are turned off.</AlertDescription>
+                <AlertDescription>
+                  Showing seeded sample data. Sync and Save to Outlook are
+                  turned off.
+                </AlertDescription>
               </Alert>
             </div>
           )}
@@ -86,13 +110,19 @@ export function Layout() {
               <Alert variant="destructive">
                 <TriangleAlert />
                 <AlertTitle>Can't load Scout</AlertTitle>
-                <AlertDescription>{me.error instanceof ApiError ? me.error.message : 'Something went wrong'}</AlertDescription>
+                <AlertDescription>
+                  {me.error instanceof ApiError
+                    ? me.error.message
+                    : "Something went wrong"}
+                </AlertDescription>
               </Alert>
             </div>
           )}
-          <Outlet />
+          <div className="min-h-0 flex-1 overflow-auto">
+            <Outlet />
+          </div>
         </main>
       </div>
     </>
-  )
+  );
 }

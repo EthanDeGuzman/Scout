@@ -1,4 +1,4 @@
-import type { ApiErrorBody, Me, SyncStatus } from './types'
+import type { ApiErrorBody, EmailDetail, EmailFilters, EmailListItem, Me, Page, SyncStatus } from '@/types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -44,7 +44,17 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T
 }
 
+function toQuery(filters: EmailFilters): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  return params.toString()
+}
+
 export const api = {
   me: () => request<Me>('/auth/me'),
   syncStatus: () => request<SyncStatus>('/sync/status'),
+  emails: (filters: EmailFilters) => request<Page<EmailListItem>>(`/emails?${toQuery(filters)}`),
+  email: (id: string) => request<EmailDetail>(`/emails/${id}`),
 }

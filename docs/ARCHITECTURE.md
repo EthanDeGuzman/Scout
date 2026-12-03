@@ -275,5 +275,5 @@ A single-page React app in `frontend/`. It calls the API through the Vite proxy,
 - **Layout:** built for laptop widths and up. Below 1024px the sidebar shrinks to icons (each link keeps an accessible name and a tooltip). Phones are not supported.
 - **Loading and errors:** the Dashboard, Jobs and Settings pages load on first visit (`React.lazy`). An error boundary around each page shows a reload message instead of a blank screen. Every list and detail view has loading, empty and error states. The tab title names the page.
 - **Ollama status:** `GET /health` also reports `ai` (`up`, `down` or `model_missing`) by asking Ollama for its installed models (`/api/tags`, 2 second timeout). Only the database can make it return 503. The sidebar polls it every 30 seconds and shows "Ollama ready" or a warning.
-- **CI:** the frontend job runs the Prettier check, oxlint and the build on every pull request.
-- **Not built yet:** frontend tests.
+- **Tests:** Vitest with React Testing Library and jsdom (`npm test`). They cover the email text and HTML helpers, the New application and career profile forms, and the Inbox shortcuts. Tests mock `api` methods, so no server runs. Test files sit next to the code they test, and shared helpers are in `src/test/`.
+- **CI:** the frontend job runs the Prettier check, oxlint, the tests and the build on every pull request.

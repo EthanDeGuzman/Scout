@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend has the Inbox, Jobs, Dashboard and Settings screens. Frontend tests are still to do (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend has the Inbox, Jobs, Dashboard and Settings screens.
 
 ## Features
 
@@ -188,7 +188,7 @@ npm install
 npm run dev     # http://localhost:5173
 ```
 
-In `AUTH_MODE=demo` it opens straight into the seeded demo user. In `AUTH_MODE=microsoft` it shows a sign-in screen. Other commands: `npm run lint`, `npm run build`, `npm run format`.
+In `AUTH_MODE=demo` it opens straight into the seeded demo user. In `AUTH_MODE=microsoft` it shows a sign-in screen. Other commands: `npm test`, `npm run lint`, `npm run build`, `npm run format`.
 
 ### Useful commands
 
@@ -259,7 +259,7 @@ Scout can connect to a real mailbox, so:
 - [x] Save drafts to Outlook
 - [x] Frontend: Inbox, Jobs, Dashboard and Settings
 - [x] Frontend polish (shortcuts, command palette, responsive, accessibility) and CI
-- [ ] Frontend tests (Vitest and React Testing Library)
+- [x] Frontend tests (Vitest and React Testing Library)
 - [ ] Documentation and screenshots
 
 ## License

@@ -188,3 +188,18 @@ export interface CreateJobEventBody {
   description: string;
   eventDate?: string;
 }
+
+export interface Profile {
+  id: string;
+  fullName: string;
+  currentTitle: string;
+  yearsExperience: number;
+  summary: string;
+  skills: string[];
+  preferredTitles: string[];
+  preferredLocations: string[];
+  preferredTone: ReplyTone;
+  updatedAt: string;
+}
+
+export type PutProfileBody = Omit<Profile, "id" | "updatedAt">;

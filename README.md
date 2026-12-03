@@ -4,7 +4,7 @@ A personal AI email assistant for job hunting. Scout connects to an Outlook inbo
 
 Everything runs on your own machine: no paid services, and your email never goes to a third-party AI API.
 
-> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend is still to come (see [Roadmap](#roadmap)).
+> **Status:** early development. The backend has its foundation, the emails API, AI classification and its evaluation, the job tracker, the dashboard, the career profile and reply drafting. Outlook login and sync work against a personal Outlook.com account. Saving drafts to Outlook works too. The frontend has the Inbox, Jobs, Dashboard and Settings screens. Polish and frontend CI are still to do (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -23,7 +23,7 @@ Everything runs on your own machine: no paid services, and your email never goes
 | Database | PostgreSQL 17 (Docker), hand-written SQL via TypeORM `query()`, raw-SQL migrations |
 | AI | Ollama running `gemma4:12b` locally, chosen by evaluation |
 | Auth | Microsoft OAuth (auth code + PKCE) with MSAL; sessions stored in PostgreSQL |
-| Frontend | React, Vite, React Router |
+| Frontend | React, Vite, React Router, Tailwind CSS, shadcn/ui, TanStack Query |
 | API docs | Swagger UI |
 | Testing | Jest, Supertest |
 
@@ -178,13 +178,15 @@ Editing a draft in Scout after saving does not change Outlook until you save aga
 
   Codes: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMIT_EXCEEDED`, `INTERNAL_ERROR`, `UPSTREAM_ERROR`, `SERVICE_UNAVAILABLE`, `AI_UNAVAILABLE`.
 
-The frontend, once built out in a later milestone:
+The frontend needs the backend running. Start it, then:
 
 ```bash
 cd frontend
 npm install
 npm run dev     # http://localhost:5173
 ```
+
+In `AUTH_MODE=demo` it opens straight into the seeded demo user. In `AUTH_MODE=microsoft` it shows a sign-in screen. Other commands: `npm run lint`, `npm run build`, `npm run format`.
 
 ### Useful commands
 
@@ -253,8 +255,9 @@ Scout can connect to a real mailbox, so:
 - [x] Career profile and reply drafting
 - [x] Outlook connection and sync
 - [x] Save drafts to Outlook
-- [ ] Frontend
-- [ ] Polish and documentation
+- [x] Frontend: Inbox, Jobs, Dashboard and Settings
+- [ ] Frontend polish (shortcuts, command palette, responsive, accessibility) and CI
+- [ ] Documentation and screenshots
 
 ## License
 

@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile, reply drafting, Outlook login and sync, and saving drafts to Outlook. The frontend is described as designed, not built.
+> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile, reply drafting, Outlook login and sync, and saving drafts to Outlook. The frontend has the Inbox, Jobs, Dashboard and Settings screens. Polish and CI are still to do.
 
 ## 1. Overview
 
@@ -34,7 +34,7 @@ Everything runs on one machine. Sync and classification run inside the API proce
 | API docs | `@nestjs/swagger` at `/api/docs` |
 | Auth | Microsoft OAuth (auth code + PKCE) via `@azure/msal-node`; session cookie stored in PostgreSQL |
 | AI | Ollama running `gemma4:12b` (chosen by evaluation), called with plain `fetch` |
-| Frontend | React, Vite, React Router, plain CSS |
+| Frontend | React, Vite, React Router, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form with Zod |
 | Tests | Jest, `@nestjs/testing`, Supertest |
 
 ## 3. Module layout
@@ -258,3 +258,16 @@ Tests live outside `src/`, in `backend/test/`:
 - **End-to-end tests** go in `test/` as `*.e2e-spec.ts`.
 
 Nest's generators create a spec next to each new file, so pass `--no-spec` (e.g. `npx nest g service modules/emails --no-spec`) and write the test in `test/unit/` yourself.
+
+## 11. Frontend
+
+A single-page React app in `frontend/`. It calls the API through the Vite proxy, so the browser sees one origin and the session cookie works.
+
+- **Server data:** every request goes through `src/api.ts`. Components read data with TanStack Query hooks in `src/hooks/` and change it with mutations. After a change, the mutation invalidates the query keys that show that data (for example `["jobs"]` and `["dashboard"]`).
+- **Forms:** React Hook Form with a Zod schema. The schema limits match the backend DTOs.
+- **Sync:** `POST /sync` returns at once. The status query polls every 2 seconds while the status is `RUNNING`, then refreshes the emails and dashboard.
+- **Sign-in:** `Layout` calls `/me`. A 401 (Microsoft mode, no session) shows the sign-in screen. Demo mode never returns 401.
+- **State in the URL:** filters and views that should survive a refresh live in the query string (for example `?view=table` on Jobs).
+- **Theme:** light, dark or system, saved in `localStorage` and applied as a `dark` class on `<html>`.
+- **Conventions:** imports always use the `@/` alias, Prettier formats the code, and oxlint enforces both.
+- **Not built yet:** keyboard shortcuts, the command palette, a pass on responsive layout and accessibility, the Ollama status line (it needs `/health` to report Ollama), frontend tests and the CI job.

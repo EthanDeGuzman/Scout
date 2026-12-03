@@ -12,6 +12,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { timeAgo } from "@/format";
 import { cn } from "@/lib/utils";
+import { useSyncStatus } from "@/hooks/useSyncStatus";
+import { SignInPage } from "@/pages/SignInPage";
 
 const NAV = [
   { to: "/", label: "Dashboard", end: true, icon: LayoutDashboard },
@@ -22,7 +24,7 @@ const NAV = [
 
 export function Layout() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
-  const sync = useQuery({ queryKey: ["sync-status"], queryFn: api.syncStatus });
+  const sync = useSyncStatus();
 
   const connected = me.data?.outlookStatus === "CONNECTED";
   const outlookText = connected
@@ -30,6 +32,11 @@ export function Layout() {
     : me.data?.outlookStatus === "NEEDS_RECONNECT"
       ? "Outlook needs reconnecting"
       : "Outlook not connected";
+
+  // Not signed in (microsoft mode): show the sign-in screen instead of the app.
+  if (me.error instanceof ApiError && me.error.status === 401) {
+    return <SignInPage />;
+  }
 
   return (
     <>

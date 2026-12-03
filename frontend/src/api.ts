@@ -13,6 +13,8 @@ import type {
   JobEvent,
   Me,
   Page,
+  Profile,
+  PutProfileBody,
   ReplyTone,
   SyncStatus,
   UpdateJobBody,
@@ -74,8 +76,14 @@ function toQuery(filters: EmailFilters): string {
   return params.toString();
 }
 
+// Sign-in is a browser redirect to Microsoft, so this is a link to follow, not a fetch.
+export const MICROSOFT_LOGIN_URL = "/api/v1/auth/microsoft/login";
+
 export const api = {
   me: () => request<Me>("/auth/me"),
+  startSync: () => request<SyncStatus>("/sync", { method: "POST" }),
+  disconnectOutlook: () =>
+    request<void>("/auth/microsoft/disconnect", { method: "POST" }),
   syncStatus: () => request<SyncStatus>("/sync/status"),
   emails: (filters: EmailFilters) =>
     request<Page<EmailListItem>>(`/emails?${toQuery(filters)}`),
@@ -114,4 +122,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  profile: () => request<Profile>("/profile"),
+  saveProfile: (body: PutProfileBody) =>
+    request<Profile>("/profile", { method: "PUT", body: JSON.stringify(body) }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  deleteAccount: () => request<void>("/me", { method: "DELETE" }),
 };

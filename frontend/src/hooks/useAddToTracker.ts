@@ -18,6 +18,7 @@ export function useAddToTracker() {
     onSuccess: () => {
       toast.success("Added to job tracker");
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (err) => {
       if (err instanceof ApiError && err.status === 409) {

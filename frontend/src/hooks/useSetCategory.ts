@@ -11,6 +11,7 @@ export function useSetCategory() {
     onSuccess: (email) => {
       queryClient.setQueryData(["email", email.id], email); // the pane updates at once
       void queryClient.invalidateQueries({ queryKey: ["emails"] }); // the list refetches its badge
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (err) =>
       toast.error(

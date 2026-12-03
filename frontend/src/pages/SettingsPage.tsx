@@ -1,5 +1,6 @@
 import { AppearanceCard } from "@/components/AppearanceCard";
 import { OutlookCard } from "@/components/OutlookCard";
+import { ProfileCard } from "@/components/ProfileCard";
 
 export function SettingsPage() {
   return (
@@ -12,6 +13,7 @@ export function SettingsPage() {
       </header>
       <OutlookCard />
       <AppearanceCard />
+      <ProfileCard />
     </div>
   );
 }

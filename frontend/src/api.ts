@@ -13,6 +13,8 @@ import type {
   JobEvent,
   Me,
   Page,
+  Profile,
+  PutProfileBody,
   ReplyTone,
   SyncStatus,
   UpdateJobBody,
@@ -120,4 +122,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  profile: () => request<Profile>("/profile"),
+  saveProfile: (body: PutProfileBody) =>
+    request<Profile>("/profile", { method: "PUT", body: JSON.stringify(body) }),
 };

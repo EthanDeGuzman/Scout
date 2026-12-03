@@ -37,7 +37,7 @@ export function Layout() {
   if (me.error instanceof ApiError && me.error.status === 401) {
     return <SignInPage />;
   }
-  
+
   return (
     <>
       <a

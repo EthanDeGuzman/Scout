@@ -1,16 +1,21 @@
 import type {
   ApiErrorBody,
   CreateJobBody,
+  CreateJobEventBody,
+  DashboardSummary,
   Draft,
   EmailCategory,
   EmailDetail,
   EmailFilters,
   EmailListItem,
   Job,
+  JobDetail,
+  JobEvent,
   Me,
   Page,
   ReplyTone,
   SyncStatus,
+  UpdateJobBody,
 } from "@/types";
 
 export class ApiError extends Error {
@@ -95,4 +100,18 @@ export const api = {
     }),
   saveDraftToOutlook: (id: string) =>
     request<Draft>(`/drafts/${id}/save-to-outlook`, { method: "POST" }),
+  jobs: () => request<Page<Job>>("/jobs?pageSize=100"),
+  dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
+  job: (id: string) => request<JobDetail>(`/jobs/${id}`),
+  updateJob: (id: string, body: UpdateJobBody) =>
+    request<JobDetail>(`/jobs/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteJob: (id: string) => request<void>(`/jobs/${id}`, { method: "DELETE" }),
+  createJobEvent: (id: string, body: CreateJobEventBody) =>
+    request<JobEvent>(`/jobs/${id}/events`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

@@ -134,3 +134,57 @@ export interface Draft {
   createdAt: string;
   updatedAt: string | null;
 }
+
+export type JobEventType = "STATUS_CHANGE" | "INTERVIEW" | "NOTE";
+
+export interface UpcomingInterview {
+  eventId: string;
+  jobId: string;
+  companyName: string;
+  jobTitle: string;
+  description: string;
+  eventDate: string;
+}
+
+export interface RecentEvent {
+  eventId: string;
+  jobId: string;
+  companyName: string;
+  jobTitle: string;
+  eventType: JobEventType;
+  description: string;
+  createdAt: string;
+}
+
+export interface DashboardSummary {
+  totalEmails: number;
+  jobRelatedEmails: number;
+  awaitingReply: number;
+  needsReview: number;
+  applicationsByStatus: { status: JobStatus; count: number }[];
+  upcomingInterviews: UpcomingInterview[];
+  recentEvents: RecentEvent[];
+}
+
+export interface JobEvent {
+  id: string;
+  eventType: JobEventType;
+  description: string;
+  eventDate: string;
+  createdAt: string;
+}
+
+export interface JobDetail extends Job {
+  events: JobEvent[];
+}
+
+export interface UpdateJobBody {
+  status?: JobStatus;
+  notes?: string | null;
+}
+
+export interface CreateJobEventBody {
+  eventType: "INTERVIEW" | "NOTE";
+  description: string;
+  eventDate?: string;
+}

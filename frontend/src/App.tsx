@@ -3,6 +3,8 @@ import { Layout } from "@/components/Layout";
 import { PagePlaceholder } from "@/components/PagePlaceholder";
 import { InboxPage } from "@/pages/InboxPage";
 import { EmailPage } from "@/pages/EmailPage";
+import { JobsPage } from "@/pages/JobsPage";
+import { JobDetailPage } from "@/components/JobDetailPage";
 
 function App() {
   return (
@@ -13,8 +15,8 @@ function App() {
           <Route index element={<PagePlaceholder title="Select an email" />} />
           <Route path=":id" element={<EmailPage />} />
         </Route>
-        <Route path="jobs" element={<PagePlaceholder title="Jobs" />} />
-        <Route path="jobs/:id" element={<PagePlaceholder title="Jobs" />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="jobs/:id" element={<JobDetailPage />} />
         <Route path="settings" element={<PagePlaceholder title="Settings" />} />
         <Route path="*" element={<PagePlaceholder title="Page not found" />} />
       </Route>

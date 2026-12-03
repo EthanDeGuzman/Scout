@@ -6,6 +6,7 @@ import { EmailPage } from "@/pages/EmailPage";
 import { JobsPage } from "@/pages/JobsPage";
 import { JobDetailPage } from "@/pages/JobDetailPage";
 import { DashboardPage } from "@/pages/DashboardPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 
 function App() {
   return (
@@ -18,7 +19,7 @@ function App() {
         </Route>
         <Route path="jobs" element={<JobsPage />} />
         <Route path="jobs/:id" element={<JobDetailPage />} />
-        <Route path="settings" element={<PagePlaceholder title="Settings" />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<PagePlaceholder title="Page not found" />} />
       </Route>
     </Routes>

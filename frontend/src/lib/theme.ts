@@ -1,5 +1,8 @@
+import { useSyncExternalStore } from "react";
+
 export type Theme = "light" | "dark" | "system";
 const KEY = "scout-theme";
+const listeners = new Set<() => void>();
 
 export function getTheme(): Theme {
   const v = localStorage.getItem(KEY);
@@ -16,4 +19,17 @@ export function applyTheme(theme: Theme = getTheme()): void {
 export function setTheme(theme: Theme): void {
   localStorage.setItem(KEY, theme);
   applyTheme(theme);
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// Components that call this re-render when the theme changes.
+export function useThemePreference(): Theme {
+  return useSyncExternalStore(subscribe, getTheme);
 }

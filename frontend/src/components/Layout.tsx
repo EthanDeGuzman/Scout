@@ -12,6 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { timeAgo } from "@/format";
 import { cn } from "@/lib/utils";
+import { useSyncStatus } from "@/hooks/useSyncStatus";
 
 const NAV = [
   { to: "/", label: "Dashboard", end: true, icon: LayoutDashboard },
@@ -22,7 +23,7 @@ const NAV = [
 
 export function Layout() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
-  const sync = useQuery({ queryKey: ["sync-status"], queryFn: api.syncStatus });
+  const sync = useSyncStatus();
 
   const connected = me.data?.outlookStatus === "CONNECTED";
   const outlookText = connected

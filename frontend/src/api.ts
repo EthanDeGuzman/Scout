@@ -1,60 +1,98 @@
-import type { ApiErrorBody, EmailDetail, EmailFilters, EmailListItem, Me, Page, SyncStatus } from '@/types'
+import type {
+  ApiErrorBody,
+  CreateJobBody,
+  Draft,
+  EmailCategory,
+  EmailDetail,
+  EmailFilters,
+  EmailListItem,
+  Job,
+  Me,
+  Page,
+  ReplyTone,
+  SyncStatus,
+} from "@/types";
 
 export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly details: unknown
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
 
   constructor(status: number, code: string, message: string, details: unknown) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = code
-    this.details = details
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let res: Response
+  let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
-      credentials: 'include',
+      credentials: "include",
       ...init,
       headers: init.body
-        ? { 'Content-Type': 'application/json', ...init.headers }
+        ? { "Content-Type": "application/json", ...init.headers }
         : init.headers,
-    })
+    });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Cannot reach the Scout API', null)
+    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the Scout API", null);
   }
 
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as Partial<ApiErrorBody> | null
+    const body = (await res
+      .json()
+      .catch(() => null)) as Partial<ApiErrorBody> | null;
     // The dev proxy answers 502/503/504 with a plain, non-JSON body when the backend is down.
-    const unreachable = !body?.error && [502, 503, 504].includes(res.status)
+    const unreachable = !body?.error && [502, 503, 504].includes(res.status);
     throw new ApiError(
       res.status,
-      body?.error?.code ?? (unreachable ? 'UNREACHABLE' : 'UNKNOWN'),
+      body?.error?.code ?? (unreachable ? "UNREACHABLE" : "UNKNOWN"),
       body?.error?.message ??
-        (unreachable ? "Can't reach the Scout API. Is the backend running?" : res.statusText || 'Request failed'),
+        (unreachable
+          ? "Can't reach the Scout API. Is the backend running?"
+          : res.statusText || "Request failed"),
       body?.error?.details ?? null,
-    )
+    );
   }
-  if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
 }
 
 function toQuery(filters: EmailFilters): string {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined && value !== '') params.set(key, String(value))
+    if (value !== undefined && value !== "") params.set(key, String(value));
   }
-  return params.toString()
+  return params.toString();
 }
 
 export const api = {
-  me: () => request<Me>('/auth/me'),
-  syncStatus: () => request<SyncStatus>('/sync/status'),
-  emails: (filters: EmailFilters) => request<Page<EmailListItem>>(`/emails?${toQuery(filters)}`),
+  me: () => request<Me>("/auth/me"),
+  syncStatus: () => request<SyncStatus>("/sync/status"),
+  emails: (filters: EmailFilters) =>
+    request<Page<EmailListItem>>(`/emails?${toQuery(filters)}`),
   email: (id: string) => request<EmailDetail>(`/emails/${id}`),
-}
+  setCategory: (id: string, category: EmailCategory) =>
+    request<EmailDetail>(`/emails/${id}/category`, {
+      method: "PUT",
+      body: JSON.stringify({ category }),
+    }),
+  createJob: (body: CreateJobBody) =>
+    request<Job>("/jobs", { method: "POST", body: JSON.stringify(body) }),
+  drafts: (emailId: string) => request<Draft[]>(`/emails/${emailId}/drafts`),
+  generateDraft: (emailId: string, tone: ReplyTone) =>
+    request<Draft>(`/emails/${emailId}/drafts`, {
+      method: "POST",
+      body: JSON.stringify({ tone }),
+    }),
+  updateDraft: (id: string, editedBody: string) =>
+    request<Draft>(`/drafts/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ editedBody }),
+    }),
+  saveDraftToOutlook: (id: string) =>
+    request<Draft>(`/drafts/${id}/save-to-outlook`, { method: "POST" }),
+};

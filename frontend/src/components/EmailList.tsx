@@ -1,25 +1,27 @@
-import { TriangleAlert } from 'lucide-react'
-import { NavLink } from 'react-router'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { CategoryBadge } from '@/components/CategoryBadge'
-import { ApiError } from '@/api'
-import { formatListTime, initials } from '@/format'
-import { useEmails } from '@/hooks/useEmails'
-import { cn } from '@/lib/utils'
-import type { EmailFilters } from '@/types'
+import { TriangleAlert } from "lucide-react";
+import { NavLink } from "react-router";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CategoryBadge } from "@/components/CategoryBadge";
+import { ApiError } from "@/api";
+import { formatListTime, initials } from "@/format";
+import { useEmails } from "@/hooks/useEmails";
+import { cn } from "@/lib/utils";
+import type { EmailFilters } from "@/types";
 
 export function EmailList({
   filters,
   onPage,
   onClear,
 }: {
-  filters: EmailFilters
-  onPage: (page: number) => void
-  onClear: () => void
+  filters: EmailFilters;
+  onPage: (page: number) => void;
+  onClear: () => void;
 }) {
-  const { data, isPending, isError, error, refetch } = useEmails(filters)
-  const hasFilters = Boolean(filters.q || filters.requiresAction || filters.needsReview)
+  const { data, isPending, isError, error, refetch } = useEmails(filters);
+  const hasFilters = Boolean(
+    filters.q || filters.requiresAction || filters.needsReview,
+  );
 
   if (isPending) {
     return (
@@ -32,7 +34,7 @@ export function EmailList({
           </div>
         ))}
       </div>
-    )
+    );
   }
 
   if (isError) {
@@ -42,26 +44,36 @@ export function EmailList({
           <TriangleAlert className="size-4" /> Can't load emails
         </p>
         <p className="text-muted-foreground">
-          {error instanceof ApiError ? error.message : 'Something went wrong'}
+          {error instanceof ApiError ? error.message : "Something went wrong"}
         </p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>Try again</Button>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          Try again
+        </Button>
       </div>
-    )
+    );
   }
 
   if (data.data.length === 0) {
     return (
       <div className="space-y-3 p-6 text-center text-sm">
-        <p className="font-medium">{hasFilters ? 'No emails match' : 'No emails yet'}</p>
-        <p className="text-muted-foreground">
-          {hasFilters ? 'Try a different search or clear the filters.' : 'Press Sync to fetch your latest mail.'}
+        <p className="font-medium">
+          {hasFilters ? "No emails match" : "No emails yet"}
         </p>
-        {hasFilters && <Button variant="outline" size="sm" onClick={onClear}>Clear filters</Button>}
+        <p className="text-muted-foreground">
+          {hasFilters
+            ? "Try a different search or clear the filters."
+            : "Press Sync to fetch your latest mail."}
+        </p>
+        {hasFilters && (
+          <Button variant="outline" size="sm" onClick={onClear}>
+            Clear filters
+          </Button>
+        )}
       </div>
-    )
+    );
   }
 
-  const lastPage = Math.max(1, Math.ceil(data.total / data.pageSize))
+  const lastPage = Math.max(1, Math.ceil(data.total / data.pageSize));
 
   return (
     <>
@@ -71,26 +83,45 @@ export function EmailList({
             <NavLink
               to={`/inbox/${email.id}`}
               className={({ isActive }) =>
-                cn('flex gap-3 px-4 py-3 outline-none hover:bg-accent/50 focus-visible:bg-accent', isActive && 'bg-accent')
+                cn(
+                  "flex gap-3 px-4 py-3 outline-none hover:bg-accent/50 focus-visible:bg-accent",
+                  isActive && "bg-accent",
+                )
               }
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-xs text-muted-foreground" aria-hidden>
+              <span
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-xs text-muted-foreground"
+                aria-hidden
+              >
                 {initials(email.senderName, email.senderAddress)}
               </span>
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className={cn('truncate', !email.isRead && 'font-semibold')}>
+                  <span
+                    className={cn("truncate", !email.isRead && "font-semibold")}
+                  >
                     {email.senderName ?? email.senderAddress}
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatListTime(email.receivedAt)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {formatListTime(email.receivedAt)}
+                  </span>
                 </span>
-                <span className={cn('block truncate', !email.isRead && 'font-semibold')}>{email.subject}</span>
+                <span
+                  className={cn(
+                    "block truncate",
+                    !email.isRead && "font-semibold",
+                  )}
+                >
+                  {email.subject}
+                </span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {email.category ? (
                     <CategoryBadge category={email.category} />
                   ) : (
                     <span className="text-xs text-muted-foreground">
-                      {email.processingStatus === 'FAILED' ? 'Classification failed' : 'Not classified yet'}
+                      {email.processingStatus === "FAILED"
+                        ? "Classification failed"
+                        : "Not classified yet"}
                     </span>
                   )}
                   {email.needsReview && (
@@ -105,12 +136,28 @@ export function EmailList({
         ))}
       </ul>
       <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground">
-        <span>Page {data.page} of {lastPage} · {data.total} emails</span>
+        <span>
+          Page {data.page} of {lastPage} · {data.total} emails
+        </span>
         <span className="flex gap-1">
-          <Button variant="outline" size="xs" disabled={data.page <= 1} onClick={() => onPage(data.page - 1)}>Previous</Button>
-          <Button variant="outline" size="xs" disabled={data.page >= lastPage} onClick={() => onPage(data.page + 1)}>Next</Button>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={data.page <= 1}
+            onClick={() => onPage(data.page - 1)}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={data.page >= lastPage}
+            onClick={() => onPage(data.page + 1)}
+          >
+            Next
+          </Button>
         </span>
       </div>
     </>
-  )
+  );
 }

@@ -1,8 +1,8 @@
 import { Route, Routes } from "react-router";
 import { Layout } from "@/components/Layout";
 import { PagePlaceholder } from "@/components/PagePlaceholder";
-import { InboxPage } from "./pages/InboxPage";
-import { EmailPage } from "./pages/EmailPage";
+import { InboxPage } from "@/pages/InboxPage";
+import { EmailPage } from "@/pages/EmailPage";
 
 function App() {
   return (
@@ -13,7 +13,6 @@ function App() {
           <Route index element={<PagePlaceholder title="Select an email" />} />
           <Route path=":id" element={<EmailPage />} />
         </Route>
-        <Route path="inbox/:id" element={<PagePlaceholder title="Inbox" />} />
         <Route path="jobs" element={<PagePlaceholder title="Jobs" />} />
         <Route path="jobs/:id" element={<PagePlaceholder title="Jobs" />} />
         <Route path="settings" element={<PagePlaceholder title="Settings" />} />

@@ -496,11 +496,12 @@ describe('Classification (e2e)', () => {
         .expect(202);
 
       await waitFor(async () => {
+        // Count the call first. Reading the rows before it would pass while
+        // nothing had started yet, and the first email is still PROCESSING
+        // until the batch releases it.
+        if (classifyEmail.mock.calls.length !== 1) return false;
         const rows = await Promise.all([a, b].map((id) => emailRow(id)));
-        return (
-          classifyEmail.mock.calls.length === 1 &&
-          rows.every((r) => r.processing_status === 'PENDING')
-        );
+        return rows.every((r) => r.processing_status === 'PENDING');
       });
       expect(classifyEmail).toHaveBeenCalledTimes(1); // stopped at the first
       for (const id of [a, b]) {

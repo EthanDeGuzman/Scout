@@ -11,6 +11,7 @@ import { useEmails } from "@/hooks/useEmails";
 import { JOB_STATUSES } from "@/lib/jobStatus";
 import { cn } from "@/lib/utils";
 import type { DashboardSummary, JobStatus } from "@/types";
+import { useSyncAction } from "@/hooks/useSyncAction";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -226,6 +227,8 @@ function Attention() {
 export function DashboardPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const summary = useDashboardSummary();
+  const sync = useSyncAction();
+
   // Read the clock once. Calling new Date() during render is flagged as impure.
   const [now] = useState(() => new Date());
 
@@ -237,24 +240,39 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5 px-10 py-8">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-          {now.toLocaleDateString("en-GB", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </p>
-        <h1 className="text-[26px] font-semibold tracking-tight">
-          {greeting(now.getHours())}
-          {firstName ? `, ${firstName}` : ""}
-        </h1>
-        {summary.data && (
-          <p className="text-sm text-muted-foreground">
-            {plural(interviewsThisWeek, "interview")} this week and{" "}
-            {plural(summary.data.awaitingReply, "email")} waiting for a reply.
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            {now.toLocaleDateString("en-GB", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
           </p>
-        )}
+          <h1 className="text-[26px] font-semibold tracking-tight">
+            {greeting(now.getHours())}
+            {firstName ? `, ${firstName}` : ""}
+          </h1>
+          {summary.data && (
+            <p className="text-sm text-muted-foreground">
+              {plural(interviewsThisWeek, "interview")} this week and{" "}
+              {plural(summary.data.awaitingReply, "email")} waiting for a reply.
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          {sync.blockedReason && (
+            <span className="text-xs text-muted-foreground">
+              {sync.blockedReason}
+            </span>
+          )}
+          <Button
+            disabled={Boolean(sync.blockedReason) || sync.syncing}
+            onClick={sync.start}
+          >
+            {sync.syncing ? "Syncing…" : "Sync now"}
+          </Button>
+        </div>
       </header>
 
       {summary.isPending && (

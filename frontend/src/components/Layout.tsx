@@ -3,6 +3,7 @@ import {
   Briefcase,
   Inbox,
   LayoutDashboard,
+  Search,
   Settings,
   TriangleAlert,
 } from "lucide-react";
@@ -14,6 +15,11 @@ import { timeAgo } from "@/format";
 import { cn } from "@/lib/utils";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { SignInPage } from "@/pages/SignInPage";
+import { useEffect, useState } from "react";
+import { CommandPalette } from "@/components/CommandPalette";
+
+// Shown in the sidebar button. Computed once at load, not during render.
+const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
 
 const NAV = [
   { to: "/", label: "Dashboard", end: true, icon: LayoutDashboard },
@@ -33,6 +39,19 @@ export function Layout() {
       ? "Outlook needs reconnecting"
       : "Outlook not connected";
 
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault(); // the browser's own Ctrl+K would focus its search bar
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // Not signed in (microsoft mode): show the sign-in screen instead of the app.
   if (me.error instanceof ApiError && me.error.status === 401) {
     return <SignInPage />;
@@ -46,6 +65,10 @@ export function Layout() {
       >
         Skip to content
       </a>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+      />
       <div className="grid h-screen grid-cols-[224px_1fr] grid-rows-1 text-sm">
         <aside className="flex flex-col gap-1 bg-sidebar p-3 text-sidebar-foreground">
           <div className="flex items-center gap-2.5 px-2 pb-4 pt-1 font-semibold text-white">
@@ -54,6 +77,17 @@ export function Layout() {
             </span>
             Scout
           </div>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="mb-2 flex items-center gap-2 rounded-md border border-white/15 px-2.5 py-1.5 text-left text-white/70 hover:bg-white/5 hover:text-white"
+          >
+            <Search className="size-4" aria-hidden />
+            <span className="flex-1">Search or run</span>
+            <kbd className="rounded bg-white/10 px-1.5 text-[11px]">
+              {MOD} K
+            </kbd>
+          </button>
           <nav aria-label="Main" className="flex flex-col gap-1">
             {NAV.map(({ to, label, end, icon: Icon }) => (
               <NavLink

@@ -82,6 +82,10 @@ export const MICROSOFT_LOGIN_URL = "/api/v1/auth/microsoft/login";
 export const api = {
   me: () => request<Me>("/auth/me"),
   startSync: () => request<SyncStatus>("/sync", { method: "POST" }),
+  classifyPending: () =>
+    request<{ pending: number }>("/emails/classify-pending", {
+      method: "POST",
+    }),
   disconnectOutlook: () =>
     request<void>("/auth/microsoft/disconnect", { method: "POST" }),
   syncStatus: () => request<SyncStatus>("/sync/status"),

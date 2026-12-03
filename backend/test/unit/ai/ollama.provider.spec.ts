@@ -487,4 +487,33 @@ describe('OllamaProvider', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
   });
+  describe('checkHealth', () => {
+    const tags = (...names: string[]) =>
+      new Response(JSON.stringify({ models: names.map((name) => ({ name })) }));
+
+    it("is 'up' when the configured model is installed", async () => {
+      fetchSpy.mockResolvedValue(tags('other:1b', 'test-model:latest'));
+
+      await expect(provider.checkHealth()).resolves.toBe('up');
+      expect(fetchSpy.mock.calls[0][0]).toBe('http://localhost:11434/api/tags');
+    });
+
+    it("is 'model_missing' when Ollama runs without the model", async () => {
+      fetchSpy.mockResolvedValue(tags('other:1b'));
+
+      await expect(provider.checkHealth()).resolves.toBe('model_missing');
+    });
+
+    it("is 'down' when Ollama cannot be reached", async () => {
+      fetchSpy.mockRejectedValue(new TypeError('fetch failed'));
+
+      await expect(provider.checkHealth()).resolves.toBe('down');
+    });
+
+    it("is 'down' when Ollama answers with an error", async () => {
+      fetchSpy.mockResolvedValue(new Response('boom', { status: 500 }));
+
+      await expect(provider.checkHealth()).resolves.toBe('down');
+    });
+  });
 });

@@ -17,13 +17,17 @@ export class HealthController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'Check API and database status' })
+  @ApiOperation({ summary: 'Check API, database and Ollama status' })
   @ApiOkResponse({ type: HealthResponseDto })
   @ApiServiceUnavailableResponse({ type: ErrorResponseDto })
   async check(): Promise<HealthResponseDto> {
     if (!(await this.healthService.checkDatabase())) {
       throw new ServiceUnavailableException('Database is unreachable');
     }
-    return { status: 'ok', database: 'up' };
+    return {
+      status: 'ok',
+      database: 'up',
+      ai: await this.healthService.checkAi(),
+    };
   }
 }

@@ -9,6 +9,7 @@ import { EnvironmentVariables } from '../config/env.validation';
 import { AiAttemptFailedException } from './ai-attempt-failed.exception';
 import {
   AIProvider,
+  AiHealth,
   ClassificationResult,
   EmailForAI,
   ProfileForAI,
@@ -22,6 +23,7 @@ import { validateReply } from './reply-validation';
 import { shortenUrls } from './shorten-urls';
 
 const MAX_BODY_CHARS = 8000;
+const HEALTH_TIMEOUT_MS = 2000;
 /**
  * Replies run at temperature 0.7, so a retry can give a different answer.
  * Classification runs at temperature 0, so it makes one attempt only.
@@ -151,6 +153,29 @@ export class OllamaProvider implements AIProvider, OnModuleInit {
       `Preferred locations: ${p.preferredLocations.join(', ')}\n` +
       `</profile>`
     );
+  }
+
+  /** Asks Ollama which models it has. Used by /health, so it is quick and never throws. */
+  async checkHealth(): Promise<AiHealth> {
+    const baseUrl = this.config
+      .get('OLLAMA_BASE_URL', { infer: true })
+      .replace(/\/+$/, '');
+    const model = this.config.get('OLLAMA_MODEL', { infer: true });
+
+    try {
+      const res = await fetch(`${baseUrl}/api/tags`, {
+        signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+      });
+      if (!res.ok) return 'down';
+
+      const body = (await res.json()) as { models?: { name?: unknown }[] };
+      const names = (body.models ?? []).map((m) => m.name);
+      // "gemma4:12b" is installed as "gemma4:12b"; a bare "llama3" means "llama3:latest".
+      const wanted = model.includes(':') ? model : `${model}:latest`;
+      return names.includes(wanted) ? 'up' : 'model_missing';
+    } catch {
+      return 'down';
+    }
   }
 
   /** Sends one request to Ollama and returns the text of its reply. */

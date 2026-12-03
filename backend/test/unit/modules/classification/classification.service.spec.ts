@@ -72,7 +72,7 @@ describe('ClassificationService', () => {
     service = new ClassificationService(
       repo as unknown as ClassificationRepository,
       { getById } as unknown as EmailsService,
-      { classifyEmail, generateReply: jest.fn() },
+      { classifyEmail, generateReply: jest.fn(), checkHealth: jest.fn() },
     );
     jest.spyOn(Logger.prototype, 'log').mockImplementation();
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();

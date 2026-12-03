@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EmailCategory } from '../domain/email-category';
 import {
   AIProvider,
+  AiHealth,
   ClassificationResult,
   EmailForAI,
   ReplyInput,
@@ -11,6 +12,10 @@ import {
 /** Test double: classifies by keyword, instantly, with no model involved. */
 @Injectable()
 export class FakeAIProvider implements AIProvider {
+  checkHealth(): Promise<AiHealth> {
+    return Promise.resolve('up');
+  }
+
   classifyEmail(input: EmailForAI): Promise<ClassificationResult> {
     const text = `${input.subject} ${input.bodyText}`.toLowerCase();
 

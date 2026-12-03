@@ -9,6 +9,14 @@ export interface Me {
   outlookStatus: OutlookStatus;
 }
 
+export type AiHealth = "up" | "down" | "model_missing";
+
+export interface Health {
+  status: "ok";
+  database: "up";
+  ai: AiHealth;
+}
+
 export interface SyncStatus {
   status: "SUCCESS" | "FAILED" | "RUNNING" | "NEVER";
   lastSyncedAt: string | null;

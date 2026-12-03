@@ -1,5 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import {
+  AI_PROVIDER,
+  AiHealth,
+  type AIProvider,
+} from '../../ai/ai-provider.interface';
 
 const CHECK_TIMEOUT_MS = 2000;
 
@@ -7,7 +12,14 @@ const CHECK_TIMEOUT_MS = 2000;
 export class HealthService {
   private readonly logger = new Logger(HealthService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Inject(AI_PROVIDER) private readonly ai: AIProvider,
+  ) {}
+
+  checkAi(): Promise<AiHealth> {
+    return this.ai.checkHealth();
+  }
 
   async checkDatabase(): Promise<boolean> {
     try {

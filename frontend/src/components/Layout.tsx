@@ -13,6 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { timeAgo } from "@/format";
 import { cn } from "@/lib/utils";
+import { useHealth } from "@/hooks/useHealth";
 import { useSyncStatus } from "@/hooks/useSyncStatus";
 import { SignInPage } from "@/pages/SignInPage";
 import { Suspense, useEffect, useState } from "react";
@@ -21,6 +22,12 @@ import { CommandPalette } from "@/components/CommandPalette";
 
 // Shown in the sidebar button. Computed once at load, not during render.
 const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+
+const AI_TEXT = {
+  up: "Ollama ready",
+  down: "Ollama not running",
+  model_missing: "Ollama model missing",
+} as const;
 
 const NAV = [
   { to: "/", label: "Dashboard", end: true, icon: LayoutDashboard },
@@ -32,6 +39,7 @@ const NAV = [
 export function Layout() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const sync = useSyncStatus();
+  const health = useHealth();
 
   const connected = me.data?.outlookStatus === "CONNECTED";
   const outlookText = connected
@@ -134,6 +142,18 @@ export function Layout() {
                   aria-hidden
                 />
                 {outlookText}
+              </div>
+            )}
+            {health.data && (
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    health.data.ai === "up" ? "bg-emerald-400" : "bg-amber-400",
+                  )}
+                  aria-hidden
+                />
+                {AI_TEXT[health.data.ai]}
               </div>
             )}
             <div className="text-white/50 tabular-nums">

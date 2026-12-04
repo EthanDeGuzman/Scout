@@ -1,6 +1,8 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
+  ApiBadGatewayResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -52,6 +54,14 @@ export class EmailsController {
   @ApiOkResponse({ type: GetEmailHtmlResponseDto })
   @ApiBadRequestResponse({ type: ErrorResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: 'Outlook needs to be reconnected',
+  })
+  @ApiBadGatewayResponse({
+    type: ErrorResponseDto,
+    description: 'Outlook could not return the email',
+  })
   getHtml(
     @CurrentUser() userId: string,
     @Param() dto: IdParamDto,

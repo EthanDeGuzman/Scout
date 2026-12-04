@@ -54,6 +54,10 @@ export class ClassificationController {
   @ApiOkResponse({ type: GetEmailResponseDto })
   @ApiBadRequestResponse({ type: ErrorResponseDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: 'The email is being classified right now',
+  })
   setCategory(
     @CurrentUser() userId: string,
     @Param() dto: IdParamDto,

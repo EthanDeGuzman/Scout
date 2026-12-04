@@ -1,5 +1,10 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { OutlookReconnectRequiredException } from '../../../../src/common/errors/outlook-reconnect-required.exception';
+import { GraphRequestError } from '../../../../src/integrations/microsoft-graph/graph-request.error';
 import { MailSource } from '../../../../src/integrations/microsoft-graph/mail-source';
 import { MsalService } from '../../../../src/modules/auth/msal.service';
 import { GetEmailResponseDto } from '../../../../src/modules/emails/dto/get-email-response.dto';
@@ -133,6 +138,19 @@ describe('EmailsService', () => {
       await expect(service.getHtml('user-1', 'e1')).resolves.toEqual({
         html: null,
       });
+    });
+
+    it('turns a Graph failure into a 502 with a fixed message', async () => {
+      fetchBodyHtml.mockRejectedValue(
+        new GraphRequestError(500, 'generalException', 'req-1', 'client-1'),
+      );
+
+      const result = service.getHtml('user-1', 'e1');
+
+      await expect(result).rejects.toThrow(BadGatewayException);
+      await expect(result).rejects.toThrow(
+        'Outlook could not return this email',
+      );
     });
 
     it('lets other errors through', async () => {

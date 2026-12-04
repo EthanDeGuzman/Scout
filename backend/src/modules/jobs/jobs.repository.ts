@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { CreateJobRequestDto } from './dto/create-job-request.dto';
-import { JobDto, JobEventDto } from './dto/job-response.dto';
+import { JobDto, JobEventDto, JobListItemDto } from './dto/job-response.dto';
 import { ListJobsRequestDto } from './dto/list-jobs-request.dto';
 import { JobStatus } from './job-status.enum';
 import { UpdateJobRequestDto } from './dto/update-job-request.dto';
@@ -70,7 +70,7 @@ export class JobsRepository {
   async findAll(
     userId: string,
     query: ListJobsRequestDto,
-  ): Promise<{ rows: JobDto[]; total: number }> {
+  ): Promise<{ rows: JobListItemDto[]; total: number }> {
     const params: unknown[] = [userId];
     let where = 'user_id = $1';
     if (query.status) {
@@ -79,8 +79,15 @@ export class JobsRepository {
     }
     const offset = (query.page - 1) * query.pageSize;
 
-    const rows: JobDto[] = await this.dataSource.query(
-      `SELECT ${JOB_COLUMNS}
+    // The interview cutoff (start of today) matches the dashboard's upcoming interviews.
+    const rows: JobListItemDto[] = await this.dataSource.query(
+      `SELECT ${JOB_COLUMNS},
+              (SELECT min(ev.event_date)
+                 FROM application_events ev
+                WHERE ev.job_application_id = job_applications.id
+                  AND ev.event_type = 'INTERVIEW'
+                  AND ev.event_date >= date_trunc('day', now()))
+                AS "nextInterviewAt"
          FROM job_applications
         WHERE ${where}
         ORDER BY created_at DESC, id

@@ -19,6 +19,11 @@ export class JobDto {
   @ApiProperty({ nullable: true, type: Date }) updatedAt!: Date | null;
 }
 
+// A row of GET /jobs: a job plus its soonest upcoming interview, so the board needs no extra request.
+export class JobListItemDto extends JobDto {
+  @ApiProperty({ nullable: true, type: Date }) nextInterviewAt!: Date | null;
+}
+
 export class JobEventDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: JobEventType }) eventType!: JobEventType;
@@ -32,7 +37,7 @@ export class GetJobResponseDto extends JobDto {
 }
 
 export class ListJobsResponseDto {
-  @ApiProperty({ type: [JobDto] }) data!: JobDto[];
+  @ApiProperty({ type: [JobListItemDto] }) data!: JobListItemDto[];
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
   @ApiProperty() total!: number;

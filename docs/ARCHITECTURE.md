@@ -249,7 +249,37 @@ scout/
 |       |-- integrations/microsoft-graph/
 |       |-- modules/          feature modules
 |-- frontend/
-    |-- src/                  pages, components, api.ts
+    |-- src/                  see below
+```
+
+The frontend source is grouped by layer, then by domain:
+
+```text
+frontend/src/
+|-- main.tsx  App.tsx  index.css
+|-- api/
+|   |-- client.ts             request(), ApiError, errorMessage(), the api object
+|   |-- types.ts              API types and the ErrorCode union
+|   |-- queryKeys.ts          every query key
+|   |-- queryClient.ts        QueryClient: retry policy and global error handling
+|-- domain/                   value lists (as const) and labels: categories, jobStatus,
+|                             outlookStatus, tones
+|-- hooks/                    data hooks per resource (account, dashboard, drafts, emails,
+|                             health, jobs, profile, sync) and generic hooks
+|                             (useDebouncedValue, useUrlSearch, useModalDialog, useInboxShortcuts)
+|-- components/
+|   |-- ui/                   shadcn primitives
+|   |-- layout/               AppShell, AuthGate, Sidebar, CommandPalette, ErrorBoundary
+|   |-- shared/               small pieces used across screens: ConfirmDialog, QueryError,
+|   |                         FormField, DetailItem, SegmentedControl, SyncButton, Avatar,
+|   |                         StatusDot, DotBadge, PagePlaceholder, HighlightedText
+|   |-- dashboard/            Stat, Panel, UpcomingInterviews, Pipeline, NeedsAttention
+|   |-- email/                EmailList, EmailBody, ClassificationCard, ReplyDraft, ...
+|   |-- jobs/                 JobsBoard, JobsTable, JobCard, JobHistory, JobNotes, JobStatusOptions, ...
+|   |-- settings/             ProfileCard, OutlookCard, AppearanceCard, DeleteDataCard, SignOutButton
+|-- pages/                    one file per route
+|-- lib/                      format, emailHtml, emailText, theme, shortcuts, utils
+|-- test/                     render helper and test setup
 ```
 
 Tests live outside `src/`, in `backend/test/`:
@@ -263,17 +293,24 @@ Nest's generators create a spec next to each new file, so pass `--no-spec` (e.g.
 
 A single-page React app in `frontend/`. It calls the API through the Vite proxy, so the browser sees one origin and the session cookie works.
 
-- **Server data:** every request goes through `src/api.ts`. Components read data with TanStack Query hooks in `src/hooks/` and change it with mutations. After a change, the mutation invalidates the query keys that show that data (for example `["jobs"]` and `["dashboard"]`).
+- **Server data:** every request goes through `src/api/client.ts`. Components read data with TanStack Query hooks in `src/hooks/` and change it with mutations.
+- **Query keys:** all keys come from the factory in `src/api/queryKeys.ts`, never as literals. A key starts with its resource, so invalidating `emails.all` refreshes the lists and the open email together. The email HTML key sits outside `emails`, so an invalidation never fetches from Outlook again. A mutation that already wrote the new detail with `setQueryData` invalidates only the lists (`jobs.list()`, `emails.lists`), not the detail it just set.
+- **Errors:** where a status is ambiguous, the code decides what happens. The only status checks left are 401 (always `UNAUTHENTICATED`) and 404. `ApiError.code` is one of the backend's `ErrorCode` values plus `NETWORK_ERROR`, `UNREACHABLE` and `UNKNOWN`. For example, a 409 `CONFLICT` on sync means one is already running, while a 409 `OUTLOOK_RECONNECT_REQUIRED` means Outlook needs reconnecting. `errorMessage(err, fallback)` gives the text to show.
+- **Global error handling** (`src/api/queryClient.ts`): a 401 from any query or mutation except `me` invalidates `me`, which makes `AuthGate` show the sign-in page (skipping `me` itself avoids a loop). `OUTLOOK_RECONNECT_REQUIRED` also invalidates `me`, so the sidebar and Settings show "needs reconnecting". Retries: none for a 4xx, one for network errors and 5xx. A mutation that sets `meta: { errorMessage }` gets an error toast from the global handler. Hooks with special cases handle their own errors.
+- **Polling:** `useEmails` and `useEmail` refetch every 5 seconds while any email is `PENDING` or `PROCESSING`, because the server classifies in the background. TanStack Query pauses this while the tab is hidden.
 - **Forms:** React Hook Form with a Zod schema. The schema limits match the backend DTOs.
-- **Sync:** `POST /sync` returns at once. The status query polls every 2 seconds while the status is `RUNNING`, then refreshes the emails and dashboard.
-- **Sign-in:** `Layout` calls `/me`. A 401 (Microsoft mode, no session) shows the sign-in screen. Demo mode never returns 401.
-- **State in the URL:** filters and views that should survive a refresh live in the query string (for example `?view=table` on Jobs).
+- **Sync:** `POST /sync` returns at once. The status query polls every 2 seconds while the status is `RUNNING`. `useSyncCompletion`, called once in `AppShell`, remembers the previous status. When it goes from `RUNNING` to anything else, it refreshes the emails and the dashboard, and if the sync failed with `OUTLOOK_RECONNECT_REQUIRED` it refreshes `me` too.
+- **Sign-in:** `AuthGate` wraps the app and calls `/me`. While that loads it shows a skeleton and renders nothing else, so no page sends a request before we know who is signed in. A 401 (Microsoft mode, no session, or a session that expired later) shows the sign-in screen. Demo mode never returns 401.
+- **State in the URL:** filters and views that should survive a refresh live in the query string: `?view=table` on Jobs, and `?q=`, `?filter=action|review` and `?page=` on the Inbox. The search box keeps its own value while you type, and the URL follows after a pause (`replace`, so the Back button isn't flooded). Moving between emails (links, `j`, `k`, `Esc`) keeps the query string.
+- **Jobs:** `useJobs` loads every page of `GET /jobs` (100 per page), so the board never silently drops cards. Each row carries `nextInterviewAt`, used for the interview chip.
+- **Reply drafting:** available on any classified email, not only those flagged as needing action. It is never automatic: a draft is written only when you pick a tone. Picking a tone while the current draft has unsaved edits asks before discarding them.
+- **Dev proxy:** Vite forwards `/api` to `SCOUT_API_URL`, default `http://localhost:3001`.
 - **Theme:** light, dark or system, saved in `localStorage` and applied as a `dark` class on `<html>`.
-- **Email display:** the database holds only plain text (Graph is asked for text, so there is no HTML to show). `GET /emails/:id/html` fetches the original HTML from Graph when an email is opened and returns `{ html: null }` in demo mode, when Outlook is not connected, for plain-text mail and for messages deleted in Outlook. The HTML is never stored, so classification and its evaluation are unchanged. The frontend sanitises it and renders it in a sandboxed `<iframe>` (no scripts, a content policy, links open in a new tab) on a white page, because emails are designed for a light background. A toggle switches to a cleaned plain-text view, which follows the theme and highlights extracted values. Remote images load by default and a button hides them.
+- **Email display:** the database holds only plain text (Graph is asked for text, so there is no HTML to show). `GET /emails/:id/html` fetches the original HTML from Graph when an email is opened and returns `{ html: null }` in demo mode, when Outlook is not connected, for plain-text mail and for messages deleted in Outlook. The HTML is never stored, so classification and its evaluation are unchanged. DOMPurify sanitises it (`src/lib/emailHtml.ts`) and it renders in a sandboxed `<iframe>` (no scripts, a content policy, links open in a new tab; see `docs/decisions/0009-email-html-sanitizer.md`) on a white page, because emails are designed for a light background. A toggle switches to a cleaned plain-text view, which follows the theme and highlights extracted values. Remote images load by default and a button hides them.
 - **Conventions:** imports always use the `@/` alias, Prettier formats the code, and oxlint enforces both.
 - **Shortcuts:** `Cmd/Ctrl+K` opens the command palette. In the Inbox, `j` and `k` move between emails, `/` focuses search and `Esc` closes the open email. They are ignored while typing or when a dialog is open.
 - **Layout:** built for laptop widths and up. Below 1024px the sidebar shrinks to icons (each link keeps an accessible name and a tooltip). Phones are not supported.
 - **Loading and errors:** the Dashboard, Jobs and Settings pages load on first visit (`React.lazy`). An error boundary around each page shows a reload message instead of a blank screen. Every list and detail view has loading, empty and error states. The tab title names the page.
 - **Ollama status:** `GET /health` also reports `ai` (`up`, `down` or `model_missing`) by asking Ollama for its installed models (`/api/tags`, 2 second timeout). Only the database can make it return 503. The sidebar polls it every 30 seconds and shows "Ollama ready" or a warning.
-- **Tests:** Vitest with React Testing Library and jsdom (`npm test`). They cover the email text and HTML helpers, the New application and career profile forms, and the Inbox shortcuts. Tests mock `api` methods, so no server runs. Test files sit next to the code they test, and shared helpers are in `src/test/`.
+- **Tests:** Vitest with React Testing Library and jsdom (`npm test`). They cover the API client and the query client's global error handling, sync completion, the email text and HTML helpers, the New application and career profile forms, reply drafting (including the discard confirmation), the Add to tracker button, the Inbox page's URL state and the Inbox shortcuts. Tests mock `api` methods, so no server runs. Test files sit next to the code they test, and shared helpers are in `src/test/`.
 - **CI:** the frontend job runs the Prettier check, oxlint, the tests and the build on every pull request.

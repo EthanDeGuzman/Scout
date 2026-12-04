@@ -11,7 +11,7 @@ Everything runs on your own machine: no paid services, and your email never goes
 - **Outlook sync:** pulls recent Inbox messages through Microsoft Graph. Sync fetches only what changed, then checks the last 30 days against Outlook so read flags and deletions stay correct.
 - **AI classification:** labels each email (job opportunity, interview, rejection, and so on) and extracts company, role, location and salary, with a confidence score and a "needs review" flag.
 - **Job tracker:** turns emails into applications with a status and a timeline of interviews and notes.
-- **Reply drafting:** generates a draft in a chosen tone using your career profile. Drafts are only saved to Outlook (as drafts in your Drafts folder) when you ask; Scout never sends email.
+- **Reply drafting:** generates a draft in a chosen tone using your career profile. Drafting is available on any classified email, and never automatic: a draft is written only when you pick a tone. Drafts are only saved to Outlook (as drafts in your Drafts folder) when you ask; Scout never sends email.
 - **Dashboard:** applications by status, upcoming interviews and recent activity.
 - **Demo mode:** a seeded demo user with fake emails, so the app works without a Microsoft account.
 
@@ -132,7 +132,7 @@ curl -X PATCH http://localhost:3001/api/v1/jobs/<id> \
 curl http://localhost:3001/api/v1/dashboard/summary
 ```
 
-`POST /jobs/:id/events` adds an interview or a note. Passing `sourceEmailId` to `POST /jobs` links an application to an email, and a second application from the same email returns 409.
+Each row of `GET /jobs` includes `nextInterviewAt`: the soonest interview from today on, or `null`. `GET /jobs/:id` does not. `POST /jobs/:id/events` adds an interview or a note. Passing `sourceEmailId` to `POST /jobs` links an application to an email, and a second application from the same email returns 409.
 
 ### Try reply drafting
 
@@ -187,6 +187,8 @@ cd frontend
 npm install
 npm run dev     # http://localhost:5173
 ```
+
+The dev server proxies `/api` to `http://localhost:3001`. If you changed `PORT` in `backend/.env`, start it with the new address: `SCOUT_API_URL=http://localhost:4000 npm run dev`.
 
 In `AUTH_MODE=demo` it opens straight into the seeded demo user. In `AUTH_MODE=microsoft` it shows a sign-in screen. Other commands: `npm test`, `npm run lint`, `npm run build`, `npm run format`.
 

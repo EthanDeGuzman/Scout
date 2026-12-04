@@ -1,14 +1,15 @@
-import { Plus, TriangleAlert } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { QueryError } from "@/components/shared/QueryError";
+import { SegmentedControl } from "@/components/shared/SegmentedControl";
 import { Skeleton } from "@/components/ui/skeleton";
-import { JobsBoard } from "@/components/JobsBoard";
-import { JobsTable } from "@/components/JobsTable";
-import { NewApplicationDialog } from "@/components/NewApplicationDialog";
-import { ApiError } from "@/api";
-import { useDashboardSummary } from "@/hooks/useDashboardSummary";
-import { useJobs } from "@/hooks/useJobs";
+import { JobsBoard } from "@/components/jobs/JobsBoard";
+import { JobsTable } from "@/components/jobs/JobsTable";
+import { NewApplicationDialog } from "@/components/jobs/NewApplicationDialog";
+import { useJobs } from "@/hooks/jobs";
+import { plural } from "@/lib/format";
 
 const VIEWS = [
   { id: "board", label: "Board" },
@@ -19,19 +20,7 @@ export function JobsPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "table" ? "table" : "board";
   const jobs = useJobs();
-  const summary = useDashboardSummary();
   const [creating, setCreating] = useState(false);
-
-  // Earliest upcoming interview per job. If the summary fails, the cards just have no interview chip.
-  const nextInterviews = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of summary.data?.upcomingInterviews ?? []) {
-      const current = map.get(item.jobId);
-      if (!current || item.eventDate < current)
-        map.set(item.jobId, item.eventDate);
-    }
-    return map;
-  }, [summary.data]);
 
   function setView(next: "board" | "table") {
     setParams((prev) => {
@@ -49,7 +38,7 @@ export function JobsPage() {
           <h1 className="text-[26px] font-semibold tracking-tight">Jobs</h1>
           {jobs.data && (
             <p className="text-sm text-muted-foreground">
-              {jobs.data.total} application{jobs.data.total === 1 ? "" : "s"}
+              {plural(jobs.data.total, "application")}
             </p>
           )}
         </div>
@@ -58,23 +47,12 @@ export function JobsPage() {
         </Button>
       </header>
 
-      <div
-        className="inline-flex gap-1 rounded-lg bg-muted p-1"
-        role="group"
-        aria-label="View"
-      >
-        {VIEWS.map((v) => (
-          <Button
-            key={v.id}
-            size="sm"
-            variant={view === v.id ? "outline" : "ghost"}
-            aria-pressed={view === v.id}
-            onClick={() => setView(v.id)}
-          >
-            {v.label}
-          </Button>
-        ))}
-      </div>
+      <SegmentedControl
+        label="View"
+        options={VIEWS}
+        value={view}
+        onChange={setView}
+      />
 
       {jobs.isPending && (
         <div
@@ -89,19 +67,11 @@ export function JobsPage() {
       )}
 
       {jobs.isError && (
-        <div className="space-y-3 text-sm" role="alert">
-          <p className="flex items-center gap-2 font-medium">
-            <TriangleAlert className="size-4" /> Can't load applications
-          </p>
-          <p className="text-muted-foreground">
-            {jobs.error instanceof ApiError
-              ? jobs.error.message
-              : "Something went wrong"}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => jobs.refetch()}>
-            Try again
-          </Button>
-        </div>
+        <QueryError
+          title="Can't load applications"
+          error={jobs.error}
+          onRetry={() => jobs.refetch()}
+        />
       )}
 
       {jobs.isSuccess && jobs.data.data.length === 0 && (
@@ -114,7 +84,7 @@ export function JobsPage() {
       )}
 
       {jobs.isSuccess && jobs.data.data.length > 0 && view === "board" && (
-        <JobsBoard jobs={jobs.data.data} nextInterviews={nextInterviews} />
+        <JobsBoard jobs={jobs.data.data} />
       )}
       {jobs.isSuccess && jobs.data.data.length > 0 && view === "table" && (
         <JobsTable jobs={jobs.data.data} />

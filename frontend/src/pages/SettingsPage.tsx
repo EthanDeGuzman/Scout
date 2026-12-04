@@ -1,8 +1,8 @@
-import { AppearanceCard } from "@/components/AppearanceCard";
-import { DeleteDataCard } from "@/components/DeleteDataCard";
-import { OutlookCard } from "@/components/OutlookCard";
-import { ProfileCard } from "@/components/ProfileCard";
-import { SignOutButton } from "@/components/SignOutButton";
+import { AppearanceCard } from "@/components/settings/AppearanceCard";
+import { DeleteDataCard } from "@/components/settings/DeleteDataCard";
+import { OutlookCard } from "@/components/settings/OutlookCard";
+import { ProfileCard } from "@/components/settings/ProfileCard";
+import { SignOutButton } from "@/components/settings/SignOutButton";
 
 export function SettingsPage() {
   return (

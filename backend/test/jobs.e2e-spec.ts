@@ -271,6 +271,41 @@ describe('Jobs (e2e)', () => {
       expect(res.data[0].companyName).toBe('A');
     });
 
+    it('gives each job its soonest upcoming interview, or null', async () => {
+      const withInterviews = await createJob({ companyName: 'Booked' });
+      await createJob({ companyName: 'Quiet' });
+      for (const eventDate of [
+        '2020-01-01T10:00:00Z', // in the past, so ignored
+        '2099-06-01T10:00:00Z',
+        '2098-03-01T10:00:00Z', // the soonest of the future ones
+      ]) {
+        await http()
+          .post(`${API}/${withInterviews.id}/events`)
+          .send({ eventType: 'INTERVIEW', description: 'Call', eventDate })
+          .expect(201);
+      }
+      // Only interviews count, not notes.
+      await http()
+        .post(`${API}/${withInterviews.id}/events`)
+        .send({
+          eventType: 'NOTE',
+          description: 'Note',
+          eventDate: '2097-01-01T10:00:00Z',
+        })
+        .expect(201);
+
+      const res = (await http().get(API).expect(200))
+        .body as ListJobsResponseDto;
+      const byName = Object.fromEntries(
+        res.data.map((j) => [j.companyName, j.nextInterviewAt]),
+      );
+
+      expect(new Date(byName.Booked as unknown as string).toISOString()).toBe(
+        '2098-03-01T10:00:00.000Z',
+      );
+      expect(byName.Quiet).toBeNull();
+    });
+
     it("does not include another user's jobs", async () => {
       await insertOtherUsersJob();
       await createJob();

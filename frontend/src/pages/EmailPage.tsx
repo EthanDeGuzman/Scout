@@ -1,13 +1,12 @@
-import { TriangleAlert } from "lucide-react";
+import { QueryError } from "@/components/shared/QueryError";
 import { useParams } from "react-router";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ClassificationCard } from "@/components/ClassificationCard";
-import { EmailBody } from "@/components/EmailBody";
-import { ApiError } from "@/api";
-import { initials } from "@/format";
-import { useEmail } from "@/hooks/useEmail";
-import { ReplyDraft } from "@/components/ReplyDraft";
+import { ClassificationCard } from "@/components/email/ClassificationCard";
+import { EmailBody } from "@/components/email/EmailBody";
+import { ApiError } from "@/api/client";
+import { Avatar } from "@/components/shared/Avatar";
+import { useEmail } from "@/hooks/emails";
+import { ReplyDraft } from "@/components/email/ReplyDraft";
 
 export function EmailPage() {
   const { id = "" } = useParams();
@@ -31,20 +30,12 @@ export function EmailPage() {
   if (isError) {
     const notFound = error instanceof ApiError && error.status === 404;
     return (
-      <div className="space-y-3 p-8 text-sm" role="alert">
-        <p className="flex items-center gap-2 font-medium">
-          <TriangleAlert className="size-4" />{" "}
-          {notFound ? "Email not found" : "Can't load this email"}
-        </p>
-        <p className="text-muted-foreground">
-          {error instanceof ApiError ? error.message : "Something went wrong"}
-        </p>
-        {!notFound && (
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            Try again
-          </Button>
-        )}
-      </div>
+      <QueryError
+        title={notFound ? "Email not found" : "Can't load this email"}
+        error={error}
+        onRetry={notFound ? undefined : () => refetch()}
+        className="p-8"
+      />
     );
   }
 
@@ -65,12 +56,11 @@ export function EmailPage() {
           {email.subject}
         </h1>
         <div className="flex items-center gap-3">
-          <span
-            className="grid size-9 place-items-center rounded-full bg-muted text-xs text-muted-foreground"
-            aria-hidden
-          >
-            {initials(email.senderName, email.senderAddress)}
-          </span>
+          <Avatar
+            name={email.senderName}
+            address={email.senderAddress}
+            className="size-9"
+          />
           <div className="text-sm">
             <p>
               <span className="font-semibold">
@@ -97,9 +87,7 @@ export function EmailPage() {
 
       <EmailBody emailId={email.id} text={email.bodyText} terms={terms} />
 
-      {email.processingStatus === "CLASSIFIED" && email.requiresAction && (
-        <ReplyDraft email={email} />
-      )}
+      {email.processingStatus === "CLASSIFIED" && <ReplyDraft email={email} />}
     </article>
   );
 }

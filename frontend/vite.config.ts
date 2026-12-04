@@ -11,5 +11,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     restoreMocks: true,
   },
-  server: { proxy: { "/api": "http://localhost:3001" } },
+  // The API address. Set SCOUT_API_URL when the backend runs on another port.
+  server: {
+    proxy: { "/api": process.env.SCOUT_API_URL ?? "http://localhost:3001" },
+  },
 });

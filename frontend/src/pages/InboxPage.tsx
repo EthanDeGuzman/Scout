@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
-import { Outlet } from "react-router";
+import { useRef } from "react";
+import { Outlet, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmailList } from "@/components/EmailList";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import type { EmailFilters } from "@/types";
+import { EmailList } from "@/components/email/EmailList";
+import { useUrlSearch } from "@/hooks/useUrlSearch";
+import type { EmailFilters } from "@/api/types";
 
 type Chip = "all" | "action" | "review";
 
@@ -15,23 +15,39 @@ const CHIPS: { id: Chip; label: string }[] = [
 ];
 
 export function InboxPage() {
-  const [search, setSearch] = useState("");
-  const [chip, setChip] = useState<Chip>("all");
-  const [page, setPage] = useState(1);
-  const q = useDebouncedValue(search.trim());
+  // The search, the filter chip and the page live in the URL, so a refresh or a shared link keeps them.
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch, urlQuery] = useUrlSearch();
+  const filterParam = params.get("filter");
+  const chip: Chip =
+    filterParam === "action" || filterParam === "review" ? filterParam : "all";
+  const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  function update(changes: Record<string, string | null>, replace = false) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null) next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
+      },
+      { replace },
+    );
+  }
 
   const filters: EmailFilters = {
     page,
-    q: q || undefined,
+    q: urlQuery || undefined,
     requiresAction: chip === "action" ? true : undefined,
     needsReview: chip === "review" ? true : undefined,
   };
 
   function clear() {
     setSearch("");
-    setChip("all");
-    setPage(1);
+    update({ q: null, filter: null, page: null });
   }
 
   return (
@@ -54,14 +70,12 @@ export function InboxPage() {
               if (e.key !== "Escape") return;
               if (search) {
                 setSearch("");
-                setPage(1);
               } else {
                 e.currentTarget.blur();
               }
             }}
             onChange={(e) => {
               setSearch(e.target.value);
-              setPage(1);
             }}
           />
           <div className="flex gap-2">
@@ -71,10 +85,9 @@ export function InboxPage() {
                 size="sm"
                 variant={chip === c.id ? "default" : "outline"}
                 aria-pressed={chip === c.id}
-                onClick={() => {
-                  setChip(c.id);
-                  setPage(1);
-                }}
+                onClick={() =>
+                  update({ filter: c.id === "all" ? null : c.id, page: null })
+                }
               >
                 {c.label}
               </Button>
@@ -85,7 +98,7 @@ export function InboxPage() {
           <EmailList
             filters={filters}
             searchRef={searchRef}
-            onPage={setPage}
+            onPage={(p) => update({ page: p <= 1 ? null : String(p) })}
             onClear={clear}
           />
         </div>

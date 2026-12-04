@@ -14,3 +14,6 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
   this.removeAttribute("open");
   this.dispatchEvent(new Event("close"));
 };
+
+// jsdom doesn't scroll, so it has no scrollIntoView. A no-op lets tests spy on it.
+Element.prototype.scrollIntoView ??= function scrollIntoView() {};

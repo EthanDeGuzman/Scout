@@ -137,7 +137,10 @@ End-to-end tests use the `scout_test` database, which Docker creates for you:
 ```bash
 cd backend
 cp .env.example .env.test
-# in .env.test: set NODE_ENV=test and point DATABASE_URL at the scout_test database
+# in .env.test:
+#   set NODE_ENV=test
+#   point DATABASE_URL at the scout_test database (same password, database name scout_test)
+#   set SESSION_SECRET and TOKEN_ENCRYPTION_KEY:  openssl rand -base64 32
 ```
 
 The app reads `.env.test` instead of `.env` whenever `NODE_ENV=test`, which Jest sets itself, so tests never touch your development data. Before each run, `test/setup-e2e.ts` applies pending migrations and refuses to run against any database whose name does not end in `_test`. Neither Ollama nor Microsoft is needed: the tests use a fake AI provider and a fake mail source.

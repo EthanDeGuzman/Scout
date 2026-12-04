@@ -1,11 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { GetEmailHtmlResponseDto } from './dto/get-email-html-response.dto';
 import { GetEmailResponseDto } from './dto/get-email-response.dto';
 import { ListEmailsRequestDto } from './dto/list-emails-request.dto';
 import { ListEmailsResponseDto } from './dto/list-emails-response.dto';
 import { EmailsRepository } from './emails.repository';
 import { OutlookReconnectRequiredException } from '../../common/errors/outlook-reconnect-required.exception';
+import { GraphRequestError } from '../../integrations/microsoft-graph/graph-request.error';
 import { MAIL_SOURCE } from '../../integrations/microsoft-graph/mail-source';
 import type {
   MailMessage,
@@ -55,12 +61,21 @@ export class EmailsService {
       throw error;
     }
 
-    const html = await this.mailSource.fetchBodyHtml(
-      this.msal.forUser(userId),
-      graphMessageId,
-      randomUUID(),
-    );
-    return { html };
+    try {
+      const html = await this.mailSource.fetchBodyHtml(
+        this.msal.forUser(userId),
+        graphMessageId,
+        randomUUID(),
+      );
+      return { html };
+    } catch (error) {
+      // A GraphRequestError is not an HttpException, so left alone it would
+      // become a 500. The message is fixed: nothing from Graph reaches the client.
+      if (error instanceof GraphRequestError) {
+        throw new BadGatewayException('Outlook could not return this email');
+      }
+      throw error;
+    }
   }
 
   saveSynced(

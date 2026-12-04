@@ -9,10 +9,17 @@ import {
   Res,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { safeEqual } from '../../common/crypto/safe-equal';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { EnvironmentVariables } from '../../config/env.validation';
 import { AuthService } from './auth.service';
@@ -37,6 +44,14 @@ export class AuthController {
   @Public()
   @Get('microsoft/login')
   @ApiOperation({ summary: 'Redirect to Microsoft sign-in' })
+  @ApiResponse({
+    status: 302,
+    description: 'Redirects to the Microsoft sign-in page',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Microsoft sign-in is not enabled (demo mode)',
+  })
   async login(@Req() req: Request, @Res() res: Response): Promise<void> {
     this.auth.assertMicrosoftMode();
     const { url, state, codeVerifier } = await this.auth.beginLogin();
@@ -48,6 +63,15 @@ export class AuthController {
   @Public()
   @Get('microsoft/callback')
   @ApiOperation({ summary: 'OAuth callback. Redirects to the frontend' })
+  @ApiResponse({
+    status: 302,
+    description:
+      'Redirects to the frontend. A failed or refused sign-in adds ?login=failed or ?login=denied',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Microsoft sign-in is not enabled (demo mode)',
+  })
   async callback(
     @Query('code') code: unknown,
     @Query('state') state: unknown,
@@ -103,6 +127,7 @@ export class AuthController {
   @Get('me')
   @ApiOperation({ summary: 'Current user and Outlook connection status' })
   @ApiOkResponse({ type: MeResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
   me(@CurrentUser() userId: string): Promise<MeResponseDto> {
     return this.auth.getMe(userId);
   }

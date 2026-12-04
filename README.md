@@ -145,7 +145,7 @@ cp .env.example .env.test
 
 The app reads `.env.test` instead of `.env` whenever `NODE_ENV=test`, which Jest sets itself, so tests never touch your development data. Before each run, `test/setup-e2e.ts` applies pending migrations and refuses to run against any database whose name does not end in `_test`. Neither Ollama nor Microsoft is needed: the tests use a fake AI provider and a fake mail source.
 
-The backend has 604 unit tests and 266 end-to-end tests. The frontend has 83 tests. CI runs lint, build and all of them on every push.
+The backend has 609 unit tests and 266 end-to-end tests. The frontend has 83 tests. CI runs lint, build and all of them on every push.
 
 ## AI evaluation
 
@@ -227,6 +227,7 @@ scout/
 - [API guide](docs/API_GUIDE.md)
 - [AI evaluation](docs/AI_EVALUATION.md) and the [labelling guide](docs/LABELLING_GUIDE.md)
 - [Decision records](docs/decisions/)
+- [Original design mockups](docs/design/) (from before the build; the screenshots above show the current app)
 
 ## License
 

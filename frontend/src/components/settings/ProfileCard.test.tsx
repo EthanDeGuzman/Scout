@@ -1,10 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/api";
-import { ProfileCard } from "@/components/ProfileCard";
+import { api, ApiError } from "@/api/client";
+import { ProfileCard } from "@/components/settings/ProfileCard";
 import { renderWithProviders } from "@/test/render";
-import type { Profile } from "@/types";
+import type { Profile } from "@/api/types";
 
 const saved: Profile = {
   id: "p1",
@@ -32,7 +32,7 @@ describe("ProfileCard", () => {
 
   it("shows an error with a retry when the profile can't load", async () => {
     vi.spyOn(api, "profile").mockRejectedValue(
-      new ApiError(500, "INTERNAL", "Server is down", null),
+      new ApiError(500, "INTERNAL_ERROR", "Server is down", null),
     );
     renderWithProviders(<ProfileCard />);
 

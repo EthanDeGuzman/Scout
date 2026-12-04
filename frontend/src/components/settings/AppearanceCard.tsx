@@ -1,12 +1,5 @@
-import { Monitor, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { setTheme, useThemePreference, type Theme } from "@/lib/theme";
-
-const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
-];
+import { setTheme, THEME_OPTIONS, useThemePreference } from "@/lib/theme";
 
 export function AppearanceCard() {
   const theme = useThemePreference();
@@ -27,7 +20,7 @@ export function AppearanceCard() {
         </p>
       </div>
       <div className="flex gap-2" role="group" aria-label="Theme">
-        {OPTIONS.map(({ value, label, icon: Icon }) => (
+        {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
           <Button
             key={value}
             variant={theme === value ? "secondary" : "outline"}

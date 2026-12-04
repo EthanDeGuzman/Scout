@@ -49,3 +49,8 @@ export function formatInterview(iso: string): string {
   });
   return `${day}, ${time}`;
 }
+
+// "1 email", "3 emails".
+export function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}

@@ -1,29 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
-import { api, MICROSOFT_LOGIN_URL } from "@/api";
+import { MICROSOFT_LOGIN_URL } from "@/api/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { timeAgo } from "@/format";
-import { useDisconnectOutlook, useSyncNow } from "@/hooks/useOutlook";
-import { useSyncStatus } from "@/hooks/useSyncStatus";
-import type { OutlookStatus } from "@/types";
-
-const STATUS: Record<OutlookStatus, { label: string; dot: string }> = {
-  CONNECTED: { label: "Connected", dot: "bg-emerald-500" },
-  NEEDS_RECONNECT: { label: "Needs reconnecting", dot: "bg-amber-500" },
-  NOT_CONNECTED: { label: "Not connected", dot: "bg-slate-400" },
-};
+import { timeAgo } from "@/lib/format";
+import { useMe } from "@/hooks/account";
+import { useDisconnectOutlook, useSyncStatus } from "@/hooks/sync";
+import { SyncButton } from "@/components/shared/SyncButton";
+import { StatusDot } from "@/components/shared/StatusDot";
+import { OUTLOOK_STATUSES } from "@/domain/outlookStatus";
 
 export function OutlookCard() {
-  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const me = useMe();
   const sync = useSyncStatus();
-  const syncNow = useSyncNow();
   const disconnect = useDisconnectOutlook();
 
   const user = me.data;
   const demo = user?.authMode === "demo";
-  const syncing = syncNow.isPending || sync.data?.status === "RUNNING";
   const lastSync = sync.data?.lastSyncedAt
     ? `last sync ${timeAgo(sync.data.lastSyncedAt)}`
     : "never synced";
@@ -47,7 +40,7 @@ export function OutlookCard() {
       {user && (
         <>
           {user.outlookStatus === "NEEDS_RECONNECT" && (
-            <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <Alert variant="warning">
               <TriangleAlert />
               <AlertDescription>
                 <strong>Microsoft rejected the stored login.</strong> Connect
@@ -60,11 +53,8 @@ export function OutlookCard() {
           <div className="flex items-center justify-between gap-4">
             <div className="text-sm">
               <p className="flex items-center gap-2 font-medium">
-                <span
-                  className={`size-2 rounded-full ${STATUS[user.outlookStatus].dot}`}
-                  aria-hidden
-                />
-                {STATUS[user.outlookStatus].label}
+                <StatusDot color={OUTLOOK_STATUSES[user.outlookStatus].dot} />
+                {OUTLOOK_STATUSES[user.outlookStatus].label}
               </p>
               <p className="text-muted-foreground">
                 {user.email} · {lastSync}
@@ -74,13 +64,7 @@ export function OutlookCard() {
             <div className="flex shrink-0 gap-2">
               {user.outlookStatus === "CONNECTED" ? (
                 <>
-                  <Button
-                    variant="outline"
-                    disabled={demo || syncing}
-                    onClick={() => syncNow.mutate()}
-                  >
-                    {syncing ? "Syncing…" : "Sync now"}
-                  </Button>
+                  <SyncButton variant="outline" />
                   <Button
                     variant="destructive"
                     disabled={demo || disconnect.isPending}

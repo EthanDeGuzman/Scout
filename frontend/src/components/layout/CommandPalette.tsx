@@ -1,34 +1,18 @@
-import {
-  Briefcase,
-  Inbox,
-  LayoutDashboard,
-  Monitor,
-  Moon,
-  RefreshCw,
-  Search,
-  Settings,
-  Sparkles,
-  Sun,
-} from "lucide-react";
-import {
-  Fragment,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
+import { RefreshCw, Search, Sparkles, type LucideIcon } from "lucide-react";
+import { Fragment, useId, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
-import { useClassifyPending } from "@/hooks/useClassifyPending";
-import { useSyncAction } from "@/hooks/useSyncAction";
-import { setTheme } from "@/lib/theme";
+import { NAV } from "@/components/layout/nav";
+import { useModalDialog } from "@/hooks/useModalDialog";
+import { useClassifyPending } from "@/hooks/emails";
+import { useSyncAction } from "@/hooks/sync";
+import { setTheme, THEME_OPTIONS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type Command = {
   id: string;
   group: string;
   label: string;
-  icon: typeof Inbox;
+  icon: LucideIcon;
   hint?: string;
   disabled?: boolean;
   run: () => void;
@@ -43,34 +27,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const listId = useId();
 
   const commands: Command[] = [
-    {
-      id: "go-dashboard",
+    ...NAV.map((item) => ({
+      id: `go-${item.label.toLowerCase()}`,
       group: "Go to",
-      label: "Dashboard",
-      icon: LayoutDashboard,
-      run: () => navigate("/"),
-    },
-    {
-      id: "go-inbox",
-      group: "Go to",
-      label: "Inbox",
-      icon: Inbox,
-      run: () => navigate("/inbox"),
-    },
-    {
-      id: "go-jobs",
-      group: "Go to",
-      label: "Jobs",
-      icon: Briefcase,
-      run: () => navigate("/jobs"),
-    },
-    {
-      id: "go-settings",
-      group: "Go to",
-      label: "Settings",
-      icon: Settings,
-      run: () => navigate("/settings"),
-    },
+      label: item.label,
+      icon: item.icon,
+      run: () => navigate(item.to),
+    })),
     {
       id: "sync",
       group: "Actions",
@@ -88,27 +51,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       disabled: classify.isPending,
       run: () => classify.mutate(),
     },
-    {
-      id: "theme-light",
+    ...THEME_OPTIONS.map((option) => ({
+      id: `theme-${option.value}`,
       group: "Theme",
-      label: "Theme: Light",
-      icon: Sun,
-      run: () => setTheme("light"),
-    },
-    {
-      id: "theme-dark",
-      group: "Theme",
-      label: "Theme: Dark",
-      icon: Moon,
-      run: () => setTheme("dark"),
-    },
-    {
-      id: "theme-system",
-      group: "Theme",
-      label: "Theme: System",
-      icon: Monitor,
-      run: () => setTheme("system"),
-    },
+      label: `Theme: ${option.label}`,
+      icon: option.icon,
+      run: () => setTheme(option.value),
+    })),
   ];
 
   const needle = query.trim().toLowerCase();
@@ -221,14 +170,7 @@ export function CommandPalette({
   open: boolean;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
+  const ref = useModalDialog(open);
 
   return (
     <dialog

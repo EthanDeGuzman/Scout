@@ -1,14 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
+import { QueryError } from "@/components/shared/QueryError";
+import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useProfile, useSaveProfile } from "@/hooks/useProfile";
-import { TONES } from "@/lib/tones";
-import type { Profile } from "@/types";
+import { useProfile, useSaveProfile } from "@/hooks/profile";
+import { TONE_VALUES, TONES } from "@/domain/tones";
+import type { Profile } from "@/api/types";
 
 const splitList = (value: string) =>
   value
@@ -51,12 +57,7 @@ const schema = z.object({
   skills: listField("skills", 50),
   preferredTitles: listField("titles", 20),
   preferredLocations: listField("locations", 20),
-  preferredTone: z.enum([
-    "PROFESSIONAL",
-    "FRIENDLY",
-    "ENTHUSIASTIC",
-    "CONCISE",
-  ]),
+  preferredTone: z.enum(TONE_VALUES),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -71,40 +72,6 @@ function toFormValues(profile: Profile | null): FormValues {
     preferredLocations: profile?.preferredLocations.join(", ") ?? "",
     preferredTone: profile?.preferredTone ?? "PROFESSIONAL",
   };
-}
-
-const field =
-  "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  hint,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-1">
-      <label htmlFor={htmlFor} className="text-xs font-medium">
-        {label}
-      </label>
-      {children}
-      {hint && !error && (
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      )}
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 function ProfileForm({ profile }: { profile: Profile | null }) {
@@ -122,9 +89,9 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
   });
   const skills = splitList(useWatch({ control, name: "skills" }));
 
-  const onSubmit = handleSubmit(async (values) => {
-    try {
-      const saved = await save.mutateAsync({
+  const onSubmit = handleSubmit((values) =>
+    save.mutate(
+      {
         fullName: values.fullName,
         currentTitle: values.currentTitle,
         yearsExperience: Number(values.yearsExperience),
@@ -133,17 +100,16 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
         preferredTitles: splitList(values.preferredTitles),
         preferredLocations: splitList(values.preferredLocations),
         preferredTone: values.preferredTone,
-      });
-      reset(toFormValues(saved)); // the form now matches what the server stored
-    } catch {
-      // the hook already showed the error
-    }
-  });
+      },
+      // The form now matches what the server stored.
+      { onSuccess: (saved) => reset(toFormValues(saved)) },
+    ),
+  );
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <Field
+        <FormField
           label="Full name"
           htmlFor={`${id}-name`}
           error={errors.fullName?.message}
@@ -153,8 +119,8 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
             aria-invalid={!!errors.fullName}
             {...register("fullName")}
           />
-        </Field>
-        <Field
+        </FormField>
+        <FormField
           label="Current title"
           htmlFor={`${id}-title`}
           error={errors.currentTitle?.message}
@@ -164,11 +130,11 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
             aria-invalid={!!errors.currentTitle}
             {...register("currentTitle")}
           />
-        </Field>
+        </FormField>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field
+        <FormField
           label="Years of experience"
           htmlFor={`${id}-years`}
           error={errors.yearsExperience?.message}
@@ -179,37 +145,36 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
             aria-invalid={!!errors.yearsExperience}
             {...register("yearsExperience")}
           />
-        </Field>
-        <Field label="Reply tone" htmlFor={`${id}-tone`}>
-          <select
+        </FormField>
+        <FormField label="Reply tone" htmlFor={`${id}-tone`}>
+          <NativeSelect
             id={`${id}-tone`}
-            className={field}
+            className="w-full"
             {...register("preferredTone")}
           >
-            {TONES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
+            {TONE_VALUES.map((tone) => (
+              <NativeSelectOption key={tone} value={tone}>
+                {TONES[tone].label}
+              </NativeSelectOption>
             ))}
-          </select>
-        </Field>
+          </NativeSelect>
+        </FormField>
       </div>
 
-      <Field
+      <FormField
         label="Professional summary"
         htmlFor={`${id}-summary`}
         error={errors.summary?.message}
       >
-        <textarea
+        <Textarea
           id={`${id}-summary`}
           rows={3}
-          className={field}
           aria-invalid={!!errors.summary}
           {...register("summary")}
         />
-      </Field>
+      </FormField>
 
-      <Field
+      <FormField
         label="Skills"
         htmlFor={`${id}-skills`}
         error={errors.skills?.message}
@@ -220,7 +185,7 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
           aria-invalid={!!errors.skills}
           {...register("skills")}
         />
-      </Field>
+      </FormField>
       {skills.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Skills preview">
           {skills.map((skill, i) => (
@@ -234,7 +199,7 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
         </ul>
       )}
 
-      <Field
+      <FormField
         label="Preferred titles"
         htmlFor={`${id}-titles`}
         error={errors.preferredTitles?.message}
@@ -245,8 +210,8 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
           aria-invalid={!!errors.preferredTitles}
           {...register("preferredTitles")}
         />
-      </Field>
-      <Field
+      </FormField>
+      <FormField
         label="Preferred locations"
         htmlFor={`${id}-locations`}
         error={errors.preferredLocations?.message}
@@ -257,7 +222,7 @@ function ProfileForm({ profile }: { profile: Profile | null }) {
           aria-invalid={!!errors.preferredLocations}
           {...register("preferredLocations")}
         />
-      </Field>
+      </FormField>
 
       <Button
         type="submit"
@@ -292,16 +257,11 @@ export function ProfileCard() {
       {profile.isPending && <Skeleton className="h-64 w-full" />}
 
       {profile.isError && (
-        <div className="space-y-3 text-sm" role="alert">
-          <p className="text-muted-foreground">
-            {profile.error instanceof ApiError
-              ? profile.error.message
-              : "Couldn't load your profile"}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => profile.refetch()}>
-            Try again
-          </Button>
-        </div>
+        <QueryError
+          error={profile.error}
+          fallback="Couldn't load your profile"
+          onRetry={() => profile.refetch()}
+        />
       )}
 
       {profile.isSuccess && <ProfileForm profile={profile.data} />}

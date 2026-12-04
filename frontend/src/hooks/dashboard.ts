@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api";
+import { api } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
 
 export function useDashboardSummary() {
   return useQuery({
-    queryKey: ["dashboard"],
+    queryKey: queryKeys.dashboard,
     queryFn: () => api.dashboardSummary(),
   });
 }

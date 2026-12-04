@@ -1,10 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { api } from "@/api";
-import { NewApplicationDialog } from "@/components/NewApplicationDialog";
+import { api } from "@/api/client";
+import { NewApplicationDialog } from "@/components/jobs/NewApplicationDialog";
 import { renderWithProviders } from "@/test/render";
-import type { Job } from "@/types";
+import type { Job } from "@/api/types";
 
 function setup(
   props: Partial<Parameters<typeof NewApplicationDialog>[0]> = {},
@@ -34,8 +34,7 @@ describe("NewApplicationDialog", () => {
     const createJob = vi
       .spyOn(api, "createJob")
       .mockResolvedValue({ id: "job-1" } as Job);
-    const onCreated = vi.fn();
-    const { user, onClose } = setup({ sourceEmailId: "email-1", onCreated });
+    const { user, onClose } = setup({ sourceEmailId: "email-1" });
 
     await user.type(screen.getByLabelText("Company"), "  Acme  ");
     await user.type(screen.getByLabelText("Job title"), "Backend Engineer");
@@ -53,7 +52,6 @@ describe("NewApplicationDialog", () => {
       notes: undefined,
       sourceEmailId: "email-1",
     });
-    expect(onCreated).toHaveBeenCalledWith({ id: "job-1" });
   });
 
   it("starts with the values the email gave", () => {

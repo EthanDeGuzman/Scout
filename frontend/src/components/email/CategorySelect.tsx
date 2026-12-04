@@ -1,6 +1,10 @@
-import { useSetCategory } from "@/hooks/useSetCategory";
-import { CATEGORIES } from "@/lib/categories";
-import type { EmailCategory, EmailDetail } from "@/types";
+import { useSetCategory } from "@/hooks/emails";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { CATEGORIES, CATEGORY_VALUES } from "@/domain/categories";
+import type { EmailCategory, EmailDetail } from "@/api/types";
 
 export function CategorySelect({ email }: { email: EmailDetail }) {
   const setCategory = useSetCategory();
@@ -8,8 +12,7 @@ export function CategorySelect({ email }: { email: EmailDetail }) {
   return (
     <label className="flex items-center gap-2">
       <span className="text-muted-foreground">Category</span>
-      <select
-        className="h-8 rounded-md border border-input bg-card px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+      <NativeSelect
         value={email.category ?? ""}
         disabled={setCategory.isPending}
         onChange={(e) =>
@@ -19,12 +22,12 @@ export function CategorySelect({ email }: { email: EmailDetail }) {
           })
         }
       >
-        {Object.entries(CATEGORIES).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
+        {CATEGORY_VALUES.map((category) => (
+          <NativeSelectOption key={category} value={category}>
+            {CATEGORIES[category].label}
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

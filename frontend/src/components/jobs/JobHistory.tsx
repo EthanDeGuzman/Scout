@@ -3,10 +3,16 @@ import { CalendarClock, MessageSquare, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatInterview } from "@/format";
-import { useAddJobEvent } from "@/hooks/useJob";
-import type { JobDetail, JobEventType } from "@/types";
+import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { formatDate, formatInterview } from "@/lib/format";
+import { useAddJobEvent } from "@/hooks/jobs";
+import type { JobDetail, JobEventType } from "@/api/types";
 
 const ICONS: Record<JobEventType, typeof CalendarClock> = {
   INTERVIEW: CalendarClock,
@@ -30,9 +36,6 @@ const schema = z
   });
 type FormValues = z.infer<typeof schema>;
 
-const field =
-  "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
-
 function AddEventForm({
   jobId,
   onDone,
@@ -52,20 +55,18 @@ function AddEventForm({
   });
   const isInterview = useWatch({ control, name: "eventType" }) === "INTERVIEW";
 
-  const onSubmit = handleSubmit(async (values) => {
-    try {
-      await add.mutateAsync({
+  const onSubmit = handleSubmit((values) =>
+    add.mutate(
+      {
         eventType: values.eventType,
         description: values.description,
         eventDate: isInterview
           ? new Date(values.eventDate).toISOString() // the server needs a timezone
           : undefined,
-      });
-      onDone();
-    } catch {
-      // the hook already showed the error
-    }
-  });
+      },
+      { onSuccess: onDone },
+    ),
+  );
 
   return (
     <form
@@ -73,49 +74,42 @@ function AddEventForm({
       className="space-y-3 rounded-lg border bg-muted/40 p-3"
       noValidate
     >
-      <div className="space-y-1">
-        <label htmlFor="event-type" className="text-xs text-muted-foreground">
-          Type
-        </label>
-        <select id="event-type" className={field} {...register("eventType")}>
-          <option value="INTERVIEW">Interview</option>
-          <option value="NOTE">Note</option>
-        </select>
-      </div>
-      <div className="space-y-1">
-        <label htmlFor="event-text" className="text-xs text-muted-foreground">
-          {isInterview ? "Interview type, e.g. Technical, video call" : "Note"}
-        </label>
-        <input
+      <FormField label="Type" htmlFor="event-type">
+        <NativeSelect
+          id="event-type"
+          className="w-full"
+          {...register("eventType")}
+        >
+          <NativeSelectOption value="INTERVIEW">Interview</NativeSelectOption>
+          <NativeSelectOption value="NOTE">Note</NativeSelectOption>
+        </NativeSelect>
+      </FormField>
+      <FormField
+        label={
+          isInterview ? "Interview type, e.g. Technical, video call" : "Note"
+        }
+        htmlFor="event-text"
+        error={errors.description?.message}
+      >
+        <Input
           id="event-text"
-          className={field}
           aria-invalid={Boolean(errors.description)}
           {...register("description")}
         />
-        {errors.description && (
-          <p className="text-xs text-destructive" role="alert">
-            {errors.description.message}
-          </p>
-        )}
-      </div>
+      </FormField>
       {isInterview && (
-        <div className="space-y-1">
-          <label htmlFor="event-date" className="text-xs text-muted-foreground">
-            Date and time
-          </label>
-          <input
+        <FormField
+          label="Date and time"
+          htmlFor="event-date"
+          error={errors.eventDate?.message}
+        >
+          <Input
             id="event-date"
             type="datetime-local"
-            className={field}
             aria-invalid={Boolean(errors.eventDate)}
             {...register("eventDate")}
           />
-          {errors.eventDate && (
-            <p className="text-xs text-destructive" role="alert">
-              {errors.eventDate.message}
-            </p>
-          )}
-        </div>
+        </FormField>
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onDone}>

@@ -1,4 +1,13 @@
-import type { EmailCategory } from "@/types";
+export const CATEGORY_VALUES = [
+  "JOB_OPPORTUNITY",
+  "INTERVIEW",
+  "APPLICATION_UPDATE",
+  "PROFESSIONAL",
+  "PERSONAL",
+  "NEWSLETTER",
+  "OTHER",
+] as const;
+export type EmailCategory = (typeof CATEGORY_VALUES)[number];
 
 // Class names are written out in full so Tailwind can find them at build time.
 export const CATEGORIES: Record<EmailCategory, { label: string; dot: string }> =

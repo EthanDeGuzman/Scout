@@ -1,15 +1,15 @@
-import { TriangleAlert } from "lucide-react";
 import { useMemo, type RefObject } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
+import { QueryError } from "@/components/shared/QueryError";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CategoryBadge } from "@/components/CategoryBadge";
-import { ApiError } from "@/api";
-import { formatListTime, initials } from "@/format";
-import { useEmails } from "@/hooks/useEmails";
+import { CategoryBadge } from "@/components/email/CategoryBadge";
+import { Avatar } from "@/components/shared/Avatar";
+import { formatListTime } from "@/lib/format";
+import { useEmails } from "@/hooks/emails";
 import { useInboxShortcuts } from "@/hooks/useInboxShortcuts";
 import { cn } from "@/lib/utils";
-import type { EmailFilters } from "@/types";
+import type { EmailFilters } from "@/api/types";
 
 export function EmailList({
   filters,
@@ -22,6 +22,7 @@ export function EmailList({
   onPage: (page: number) => void;
   onClear: () => void;
 }) {
+  const { search } = useLocation();
   const { data, isPending, isError, error, refetch } = useEmails(filters);
   const ids = useMemo(() => data?.data.map((e) => e.id) ?? [], [data]);
   useInboxShortcuts(ids, searchRef);
@@ -45,15 +46,22 @@ export function EmailList({
 
   if (isError) {
     return (
-      <div className="space-y-3 p-4 text-sm" role="alert">
-        <p className="flex items-center gap-2 font-medium">
-          <TriangleAlert className="size-4" /> Can't load emails
-        </p>
-        <p className="text-muted-foreground">
-          {error instanceof ApiError ? error.message : "Something went wrong"}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Try again
+      <QueryError
+        title="Can't load emails"
+        error={error}
+        onRetry={() => refetch()}
+        className="p-4"
+      />
+    );
+  }
+
+  // The page is past the end (an old link, or the last email on it moved away).
+  if (data.data.length === 0 && data.total > 0) {
+    return (
+      <div className="space-y-3 p-6 text-center text-sm">
+        <p className="font-medium">Nothing on this page</p>
+        <Button variant="outline" size="sm" onClick={() => onPage(1)}>
+          Go to page 1
         </Button>
       </div>
     );
@@ -87,7 +95,8 @@ export function EmailList({
         {data.data.map((email) => (
           <li key={email.id}>
             <NavLink
-              to={`/inbox/${email.id}`}
+              to={{ pathname: `/inbox/${email.id}`, search }}
+              data-email-id={email.id}
               className={({ isActive }) =>
                 cn(
                   "flex gap-3 px-4 py-3 outline-none hover:bg-accent/50 focus-visible:bg-accent",
@@ -95,12 +104,11 @@ export function EmailList({
                 )
               }
             >
-              <span
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-xs text-muted-foreground"
-                aria-hidden
-              >
-                {initials(email.senderName, email.senderAddress)}
-              </span>
+              <Avatar
+                name={email.senderName}
+                address={email.senderAddress}
+                className="size-8"
+              />
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex items-baseline justify-between gap-2">
                   <span

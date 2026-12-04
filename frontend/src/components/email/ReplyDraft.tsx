@@ -1,16 +1,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { QueryError } from "@/components/shared/QueryError";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useDrafts,
   useGenerateDraft,
   useSaveToOutlook,
   useUpdateDraft,
-} from "@/hooks/useDrafts";
-import { TONES } from "@/lib/tones";
-import type { Draft, EmailDetail } from "@/types";
+} from "@/hooks/drafts";
+import { TONE_VALUES, TONES } from "@/domain/tones";
+import type { Draft, EmailDetail, ReplyTone } from "@/api/types";
 
 const schema = z.object({
   editedBody: z
@@ -21,7 +25,15 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-function DraftEditor({ draft, emailId }: { draft: Draft; emailId: string }) {
+function DraftEditor({
+  draft,
+  emailId,
+  onDirtyChange,
+}: {
+  draft: Draft;
+  emailId: string;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const update = useUpdateDraft(emailId);
   const saveToOutlook = useSaveToOutlook(emailId);
   const {
@@ -33,6 +45,12 @@ function DraftEditor({ draft, emailId }: { draft: Draft; emailId: string }) {
     resolver: zodResolver(schema),
     defaultValues: { editedBody: draft.editedBody ?? draft.generatedBody },
   });
+
+  // Lets the parent ask before a new reply replaces unsaved edits.
+  useEffect(() => {
+    onDirtyChange(isDirty);
+    return () => onDirtyChange(false);
+  }, [isDirty, onDirtyChange]);
 
   // Saves the text if it changed. The hooks already show an error toast, so a failure just stops here.
   async function saveEdits(values: FormValues): Promise<boolean> {
@@ -69,10 +87,10 @@ function DraftEditor({ draft, emailId }: { draft: Draft; emailId: string }) {
       <label className="sr-only" htmlFor={`draft-${draft.id}`}>
         Reply text
       </label>
-      <textarea
+      <Textarea
         id={`draft-${draft.id}`}
         rows={9}
-        className="w-full rounded-md border border-input bg-background p-3 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+        className="leading-relaxed"
         aria-invalid={Boolean(errors.editedBody)}
         aria-describedby={
           errors.editedBody ? `draft-${draft.id}-error` : undefined
@@ -112,6 +130,14 @@ export function ReplyDraft({ email }: { email: EmailDetail }) {
   const drafts = useDrafts(email.id);
   const generate = useGenerateDraft(email.id);
   const latest = drafts.data?.[0];
+  const [dirty, setDirty] = useState(false);
+  const [pendingTone, setPendingTone] = useState<ReplyTone | null>(null);
+
+  // A new reply replaces the text on screen, so ask first if there are unsaved edits.
+  function chooseTone(tone: ReplyTone) {
+    if (dirty) setPendingTone(tone);
+    else generate.mutate(tone);
+  }
 
   return (
     <section
@@ -125,16 +151,16 @@ export function ReplyDraft({ email }: { email: EmailDetail }) {
           role="group"
           aria-label="Write a reply in this tone"
         >
-          {TONES.map((tone) => (
+          {TONE_VALUES.map((tone) => (
             <Button
-              key={tone.id}
+              key={tone}
               size="sm"
-              variant={latest?.tone === tone.id ? "secondary" : "outline"}
-              aria-pressed={latest?.tone === tone.id}
+              variant={latest?.tone === tone ? "secondary" : "outline"}
+              aria-pressed={latest?.tone === tone}
               disabled={generate.isPending}
-              onClick={() => generate.mutate(tone.id)}
+              onClick={() => chooseTone(tone)}
             >
-              {tone.label}
+              {TONES[tone].label}
             </Button>
           ))}
         </div>
@@ -148,25 +174,36 @@ export function ReplyDraft({ email }: { email: EmailDetail }) {
 
       {drafts.isPending && <Skeleton className="h-40 w-full" />}
       {drafts.isError && (
-        <p className="text-muted-foreground" role="alert">
-          Couldn't load drafts.{" "}
-          <button
-            type="button"
-            className="underline"
-            onClick={() => drafts.refetch()}
-          >
-            Try again
-          </button>
-        </p>
+        <QueryError
+          title="Couldn't load drafts"
+          error={drafts.error}
+          onRetry={() => drafts.refetch()}
+        />
       )}
       {latest && (
-        <DraftEditor key={latest.id} draft={latest} emailId={email.id} />
+        <DraftEditor
+          key={latest.id}
+          draft={latest}
+          emailId={email.id}
+          onDirtyChange={setDirty}
+        />
       )}
       {drafts.isSuccess && !latest && !generate.isPending && (
         <p className="text-muted-foreground">
           Pick a tone to write a reply. Nothing is sent.
         </p>
       )}
+      <ConfirmDialog
+        open={pendingTone !== null}
+        title="Write a new reply?"
+        description="Discard your edits and write a new reply?"
+        confirmLabel="Discard"
+        onConfirm={() => {
+          if (pendingTone) generate.mutate(pendingTone);
+          setPendingTone(null);
+        }}
+        onCancel={() => setPendingTone(null)}
+      />
     </section>
   );
 }

@@ -1,11 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
-import { api } from "@/api";
+import { useMe } from "@/hooks/account";
 import { Button } from "@/components/ui/button";
-import { useSignOut } from "@/hooks/useAccount";
+import { useSignOut } from "@/hooks/account";
 
 export function SignOutButton() {
-  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const me = useMe();
   const signOut = useSignOut();
 
   // Demo mode signs you in automatically, so there is nothing to sign out of.

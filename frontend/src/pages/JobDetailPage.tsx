@@ -1,31 +1,19 @@
-import { ArrowLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { QueryError } from "@/components/shared/QueryError";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { JobHistory } from "@/components/JobHistory";
-import { JobNotes } from "@/components/JobNotes";
-import { ApiError } from "@/api";
-import { formatDate } from "@/format";
-import { useDeleteJob, useJob, useUpdateJob } from "@/hooks/useJob";
-import { JOB_STATUSES } from "@/lib/jobStatus";
-import type { JobDetail, JobStatus } from "@/types";
-
-function Detail({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
-  );
-}
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { DetailItem } from "@/components/shared/DetailItem";
+import { JobHistory } from "@/components/jobs/JobHistory";
+import { JobNotes } from "@/components/jobs/JobNotes";
+import { ApiError } from "@/api/client";
+import { formatDate } from "@/lib/format";
+import { useDeleteJob, useJob, useUpdateJob } from "@/hooks/jobs";
+import { JobStatusOptions } from "@/components/jobs/JobStatusOptions";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { JobDetail, JobStatus } from "@/api/types";
 
 function JobDetailView({ job }: { job: JobDetail }) {
   const navigate = useNavigate();
@@ -51,21 +39,16 @@ function JobDetailView({ job }: { job: JobDetail }) {
             {[job.jobTitle, job.location].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <select
+        <NativeSelect
           aria-label="Status"
-          className="h-9 rounded-md border border-input bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
           value={job.status}
           disabled={update.isPending}
           onChange={(e) =>
             update.mutate({ status: e.target.value as JobStatus })
           }
         >
-          {Object.entries(JOB_STATUSES).map(([value, { label }]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+          <JobStatusOptions />
+        </NativeSelect>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -74,19 +57,19 @@ function JobDetailView({ job }: { job: JobDetail }) {
           className="space-y-4 rounded-lg border bg-card p-4 text-sm shadow-xs"
         >
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
-            <Detail label="Recruiter">
+            <DetailItem label="Recruiter">
               {job.recruiterName ?? "Not mentioned"}
               {job.recruiterEmail && (
                 <span className="block text-xs font-normal text-muted-foreground">
                   {job.recruiterEmail}
                 </span>
               )}
-            </Detail>
-            <Detail label="Salary">{job.salaryText ?? "Not mentioned"}</Detail>
-            <Detail label="Applied">
+            </DetailItem>
+            <DetailItem label="Salary">{job.salaryText}</DetailItem>
+            <DetailItem label="Applied">
               {job.appliedAt ? formatDate(job.appliedAt) : "Not yet"}
-            </Detail>
-            <Detail label="Source email">
+            </DetailItem>
+            <DetailItem label="Source email">
               {job.sourceEmailId ? (
                 <Link
                   to={`/inbox/${job.sourceEmailId}`}
@@ -97,7 +80,7 @@ function JobDetailView({ job }: { job: JobDetail }) {
               ) : (
                 "Added by hand"
               )}
-            </Detail>
+            </DetailItem>
           </dl>
 
           <JobNotes job={job} />
@@ -117,6 +100,7 @@ function JobDetailView({ job }: { job: JobDetail }) {
         title="Delete this application?"
         description={`This removes ${job.companyName} and its history. The email it came from is not touched. This cannot be undone.`}
         confirmLabel="Delete"
+        pendingLabel="Deleting…"
         pending={remove.isPending}
         onCancel={() => setConfirming(false)}
         onConfirm={() =>
@@ -147,25 +131,18 @@ export function JobDetailPage() {
   if (isError) {
     const notFound = error instanceof ApiError && error.status === 404;
     return (
-      <div className="space-y-3 px-10 py-8 text-sm" role="alert">
-        <p className="flex items-center gap-2 font-medium">
-          <TriangleAlert className="size-4" />{" "}
-          {notFound ? "Application not found" : "Can't load this application"}
-        </p>
-        <p className="text-muted-foreground">
-          {error instanceof ApiError ? error.message : "Something went wrong"}
-        </p>
-        <div className="flex gap-2">
-          {!notFound && (
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              Try again
-            </Button>
-          )}
-          <Link to="/jobs" className="text-primary underline">
-            Back to jobs
-          </Link>
-        </div>
-      </div>
+      <QueryError
+        title={
+          notFound ? "Application not found" : "Can't load this application"
+        }
+        error={error}
+        onRetry={notFound ? undefined : () => refetch()}
+        className="px-10 py-8"
+      >
+        <Link to="/jobs" className="text-primary underline">
+          Back to jobs
+        </Link>
+      </QueryError>
     );
   }
 

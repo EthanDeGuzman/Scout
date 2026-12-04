@@ -1,5 +1,12 @@
+import type { EmailCategory } from "@/domain/categories";
+import type { JobStatus } from "@/domain/jobStatus";
+import type { OutlookStatus } from "@/domain/outlookStatus";
+import type { ReplyTone } from "@/domain/tones";
+
+// The value lists and their unions live in domain/. They are re-exported so API code imports from one place.
+export type { EmailCategory, JobStatus, OutlookStatus, ReplyTone };
+
 export type AuthMode = "demo" | "microsoft";
-export type OutlookStatus = "CONNECTED" | "NEEDS_RECONNECT" | "NOT_CONNECTED";
 
 export interface Me {
   id: string;
@@ -21,21 +28,29 @@ export interface SyncStatus {
   status: "SUCCESS" | "FAILED" | "RUNNING" | "NEVER";
   lastSyncedAt: string | null;
   lastError: string | null;
-  lastErrorCode: string | null;
+  lastErrorCode: ErrorCode | null;
 }
+
+// The backend's ErrorCode enum, plus the codes the client makes up itself.
+export type ErrorCode =
+  | "VALIDATION_ERROR"
+  | "UNAUTHENTICATED"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "AI_UNAVAILABLE"
+  | "INTERNAL_ERROR"
+  | "SERVICE_UNAVAILABLE"
+  | "FORBIDDEN"
+  | "UPSTREAM_ERROR"
+  | "RATE_LIMIT_EXCEEDED"
+  | "OUTLOOK_RECONNECT_REQUIRED"
+  | "NETWORK_ERROR"
+  | "UNREACHABLE"
+  | "UNKNOWN";
 
 export interface ApiErrorBody {
-  error: { code: string; message: string; details: unknown };
+  error: { code: ErrorCode; message: string; details: unknown };
 }
-
-export type EmailCategory =
-  | "JOB_OPPORTUNITY"
-  | "INTERVIEW"
-  | "APPLICATION_UPDATE"
-  | "PROFESSIONAL"
-  | "PERSONAL"
-  | "NEWSLETTER"
-  | "OTHER";
 
 export type ProcessingStatus =
   "PENDING" | "PROCESSING" | "CLASSIFIED" | "FAILED";
@@ -89,16 +104,6 @@ export interface EmailFilters {
   q?: string;
 }
 
-export type JobStatus =
-  | "DISCOVERED"
-  | "INTERESTED"
-  | "CONTACTED"
-  | "APPLIED"
-  | "INTERVIEW"
-  | "OFFER"
-  | "REJECTED"
-  | "WITHDRAWN";
-
 export interface Job {
   id: string;
   sourceEmailId: string | null;
@@ -115,6 +120,11 @@ export interface Job {
   updatedAt: string | null;
 }
 
+// A row of GET /jobs: the job plus its soonest upcoming interview, if any.
+export interface JobListItem extends Job {
+  nextInterviewAt: string | null;
+}
+
 export interface CreateJobBody {
   companyName: string;
   jobTitle: string;
@@ -128,8 +138,6 @@ export interface CreateJobBody {
   sourceEmailId?: string;
 }
 
-export type ReplyTone =
-  "PROFESSIONAL" | "FRIENDLY" | "ENTHUSIASTIC" | "CONCISE";
 export type DraftStatus = "DRAFT" | "SAVED_TO_OUTLOOK";
 
 export interface Draft {

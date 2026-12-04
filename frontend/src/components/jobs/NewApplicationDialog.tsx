@@ -1,13 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { useModalDialog } from "@/hooks/useModalDialog";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/shared/FormField";
 import { Input } from "@/components/ui/input";
-import { useCreateJob } from "@/hooks/useCreateJob";
-import { JOB_STATUSES } from "@/lib/jobStatus";
-import type { Job, JobStatus } from "@/types";
+import { NativeSelect } from "@/components/ui/native-select";
+import { JobStatusOptions } from "@/components/jobs/JobStatusOptions";
+import { Textarea } from "@/components/ui/textarea";
+import { useCreateJob } from "@/hooks/jobs";
+import { JOB_STATUS_VALUES } from "@/domain/jobStatus";
 
 const schema = z.object({
   companyName: z
@@ -21,16 +25,7 @@ const schema = z.object({
     .min(1, "Job title is required")
     .max(200, "Keep it under 200 characters"),
   location: z.string().trim().max(200, "Keep it under 200 characters"),
-  status: z.enum([
-    "DISCOVERED",
-    "INTERESTED",
-    "CONTACTED",
-    "APPLIED",
-    "INTERVIEW",
-    "OFFER",
-    "REJECTED",
-    "WITHDRAWN",
-  ]),
+  status: z.enum(JOB_STATUS_VALUES),
   notes: z.string().trim().max(5000, "Keep it under 5000 characters"),
 });
 type FormValues = z.infer<typeof schema>;
@@ -39,45 +34,14 @@ export type NewApplicationDefaults = Partial<
   Pick<FormValues, "companyName" | "jobTitle" | "location">
 >;
 
-const field =
-  "w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
-
-function Field({
-  label,
-  htmlFor,
-  error,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1">
-      <label htmlFor={htmlFor} className="text-xs font-medium">
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 function NewApplicationForm({
   onClose,
   initialValues,
   sourceEmailId,
-  onCreated,
 }: {
   onClose: () => void;
   initialValues?: NewApplicationDefaults;
   sourceEmailId?: string;
-  onCreated?: (job: Job) => void;
 }) {
   const create = useCreateJob();
   const id = useId();
@@ -106,19 +70,14 @@ function NewApplicationForm({
         notes: values.notes || undefined,
         sourceEmailId,
       },
-      {
-        onSuccess: (job) => {
-          onCreated?.(job);
-          onClose();
-        },
-      },
+      { onSuccess: onClose },
     );
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <div className="space-y-3 px-5 pb-5">
-        <Field
+        <FormField
           label="Company"
           htmlFor={`${id}-company`}
           error={errors.companyName?.message}
@@ -130,8 +89,8 @@ function NewApplicationForm({
             aria-invalid={!!errors.companyName}
             {...register("companyName")}
           />
-        </Field>
-        <Field
+        </FormField>
+        <FormField
           label="Job title"
           htmlFor={`${id}-title`}
           error={errors.jobTitle?.message}
@@ -142,9 +101,9 @@ function NewApplicationForm({
             aria-invalid={!!errors.jobTitle}
             {...register("jobTitle")}
           />
-        </Field>
+        </FormField>
         <div className="grid grid-cols-[1fr_auto] gap-3">
-          <Field
+          <FormField
             label="Location"
             htmlFor={`${id}-location`}
             error={errors.location?.message}
@@ -155,34 +114,25 @@ function NewApplicationForm({
               aria-invalid={!!errors.location}
               {...register("location")}
             />
-          </Field>
-          <Field label="Status" htmlFor={`${id}-status`}>
-            <select
-              id={`${id}-status`}
-              className={field}
-              {...register("status")}
-            >
-              {(Object.keys(JOB_STATUSES) as JobStatus[]).map((s) => (
-                <option key={s} value={s}>
-                  {JOB_STATUSES[s].label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          </FormField>
+          <FormField label="Status" htmlFor={`${id}-status`}>
+            <NativeSelect id={`${id}-status`} {...register("status")}>
+              <JobStatusOptions />
+            </NativeSelect>
+          </FormField>
         </div>
-        <Field
+        <FormField
           label="Notes"
           htmlFor={`${id}-notes`}
           error={errors.notes?.message}
         >
-          <textarea
+          <Textarea
             id={`${id}-notes`}
             rows={3}
-            className={field}
             aria-invalid={!!errors.notes}
             {...register("notes")}
           />
-        </Field>
+        </FormField>
       </div>
       <div className="flex justify-end gap-2 border-t p-3">
         <Button type="button" variant="outline" onClick={onClose}>
@@ -201,23 +151,14 @@ export function NewApplicationDialog({
   onClose,
   initialValues,
   sourceEmailId,
-  onCreated,
 }: {
   open: boolean;
   onClose: () => void;
   initialValues?: NewApplicationDefaults;
   sourceEmailId?: string;
-  onCreated?: (job: Job) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModalDialog(open);
   const titleId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   return (
     <dialog
@@ -255,7 +196,6 @@ export function NewApplicationDialog({
           onClose={onClose}
           initialValues={initialValues}
           sourceEmailId={sourceEmailId}
-          onCreated={onCreated}
         />
       )}
     </dialog>

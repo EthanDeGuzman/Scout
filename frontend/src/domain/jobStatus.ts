@@ -1,4 +1,14 @@
-import type { JobStatus } from "@/types";
+export const JOB_STATUS_VALUES = [
+  "DISCOVERED",
+  "INTERESTED",
+  "CONTACTED",
+  "APPLIED",
+  "INTERVIEW",
+  "OFFER",
+  "REJECTED",
+  "WITHDRAWN",
+] as const;
+export type JobStatus = (typeof JOB_STATUS_VALUES)[number];
 
 // Class names are written out in full so Tailwind can find them at build time.
 export const JOB_STATUSES: Record<JobStatus, { label: string; dot: string }> = {

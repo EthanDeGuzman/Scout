@@ -6,11 +6,13 @@ import type {
   Draft,
   Health,
   EmailCategory,
+  ErrorCode,
   EmailDetail,
   EmailHtml,
   EmailFilters,
   EmailListItem,
   Job,
+  JobListItem,
   JobDetail,
   JobEvent,
   Me,
@@ -20,20 +22,30 @@ import type {
   ReplyTone,
   SyncStatus,
   UpdateJobBody,
-} from "@/types";
+} from "@/api/types";
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly code: string;
+  readonly code: ErrorCode;
   readonly details: unknown;
 
-  constructor(status: number, code: string, message: string, details: unknown) {
+  constructor(
+    status: number,
+    code: ErrorCode,
+    message: string,
+    details: unknown,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
   }
+}
+
+// The message to show for a failed request: the server's own text, or `fallback` for anything else.
+export function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -81,28 +93,38 @@ function toQuery(filters: EmailFilters): string {
 // Sign-in is a browser redirect to Microsoft, so this is a link to follow, not a fetch.
 export const MICROSOFT_LOGIN_URL = "/api/v1/auth/microsoft/login";
 
+// The largest page size the API accepts.
+export const JOBS_PAGE_SIZE = 100;
+
 export const api = {
+  // Account
   me: () => request<Me>("/auth/me"),
-  startSync: () => request<SyncStatus>("/sync", { method: "POST" }),
-  classifyPending: () =>
-    request<{ pending: number }>("/emails/classify-pending", {
-      method: "POST",
-    }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  deleteAccount: () => request<void>("/me", { method: "DELETE" }),
+  health: () => request<Health>("/health"),
+
+  // Outlook and sync
   disconnectOutlook: () =>
     request<void>("/auth/microsoft/disconnect", { method: "POST" }),
-  health: () => request<Health>("/health"),
   syncStatus: () => request<SyncStatus>("/sync/status"),
+  startSync: () => request<SyncStatus>("/sync", { method: "POST" }),
+
+  // Emails
   emails: (filters: EmailFilters) =>
     request<Page<EmailListItem>>(`/emails?${toQuery(filters)}`),
   email: (id: string) => request<EmailDetail>(`/emails/${id}`),
+  emailHtml: (id: string) => request<EmailHtml>(`/emails/${id}/html`),
   setCategory: (id: string, category: EmailCategory) =>
     request<EmailDetail>(`/emails/${id}/category`, {
       method: "PUT",
       body: JSON.stringify({ category }),
     }),
-  createJob: (body: CreateJobBody) =>
-    request<Job>("/jobs", { method: "POST", body: JSON.stringify(body) }),
-  emailHtml: (id: string) => request<EmailHtml>(`/emails/${id}/html`),
+  classifyPending: () =>
+    request<{ pending: number }>("/emails/classify-pending", {
+      method: "POST",
+    }),
+
+  // Reply drafts
   drafts: (emailId: string) => request<Draft[]>(`/emails/${emailId}/drafts`),
   generateDraft: (emailId: string, tone: ReplyTone) =>
     request<Draft>(`/emails/${emailId}/drafts`, {
@@ -116,9 +138,13 @@ export const api = {
     }),
   saveDraftToOutlook: (id: string) =>
     request<Draft>(`/drafts/${id}/save-to-outlook`, { method: "POST" }),
-  jobs: () => request<Page<Job>>("/jobs?pageSize=100"),
-  dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
+
+  // Jobs
+  jobs: (page: number) =>
+    request<Page<JobListItem>>(`/jobs?pageSize=${JOBS_PAGE_SIZE}&page=${page}`),
   job: (id: string) => request<JobDetail>(`/jobs/${id}`),
+  createJob: (body: CreateJobBody) =>
+    request<Job>("/jobs", { method: "POST", body: JSON.stringify(body) }),
   updateJob: (id: string, body: UpdateJobBody) =>
     request<JobDetail>(`/jobs/${id}`, {
       method: "PATCH",
@@ -130,9 +156,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  // Dashboard and profile
+  dashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
   profile: () => request<Profile>("/profile"),
   saveProfile: (body: PutProfileBody) =>
     request<Profile>("/profile", { method: "PUT", body: JSON.stringify(body) }),
-  logout: () => request<void>("/auth/logout", { method: "POST" }),
-  deleteAccount: () => request<void>("/me", { method: "DELETE" }),
 };

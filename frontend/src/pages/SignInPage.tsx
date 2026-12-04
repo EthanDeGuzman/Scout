@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router";
-import { MICROSOFT_LOGIN_URL } from "@/api";
+import { MICROSOFT_LOGIN_URL } from "@/api/client";
 import { buttonVariants } from "@/components/ui/button";
 
 // The backend sends the browser back with ?login=failed or ?login=denied.

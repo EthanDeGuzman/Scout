@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, ApiError } from "@/api";
-import type { Profile } from "@/types";
+import { api, ApiError } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
+import type { Profile } from "@/api/types";
 
 export function useProfile() {
   return useQuery({
-    queryKey: ["profile"],
+    queryKey: queryKeys.profile,
     // 404 only means "no profile saved yet", so it becomes null instead of an error.
     queryFn: async (): Promise<Profile | null> => {
       try {
@@ -23,12 +24,9 @@ export function useSaveProfile() {
   return useMutation({
     mutationFn: api.saveProfile,
     onSuccess: (profile) => {
-      queryClient.setQueryData(["profile"], profile);
+      queryClient.setQueryData(queryKeys.profile, profile);
       toast.success("Profile saved");
     },
-    onError: (err) =>
-      toast.error(
-        err instanceof ApiError ? err.message : "Couldn't save the profile",
-      ),
+    meta: { errorMessage: "Couldn't save the profile" },
   });
 }

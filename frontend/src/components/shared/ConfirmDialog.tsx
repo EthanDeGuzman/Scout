@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
+import { useModalDialog } from "@/hooks/useModalDialog";
 import { Button } from "@/components/ui/button";
 
 export function ConfirmDialog({
@@ -6,7 +7,8 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  pending,
+  pendingLabel,
+  pending = false,
   onConfirm,
   onCancel,
 }: {
@@ -14,20 +16,13 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel: string;
-  pending: boolean;
+  pendingLabel?: string; // shown on the confirm button while `pending`
+  pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModalDialog(open);
   const titleId = useId();
-
-  // The browser's own <dialog> traps focus, closes on Escape and dims the page.
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   return (
     <dialog
@@ -47,7 +42,7 @@ export function ConfirmDialog({
           Cancel
         </Button>
         <Button variant="destructive" onClick={onConfirm} disabled={pending}>
-          {pending ? "Deleting…" : confirmLabel}
+          {pending ? (pendingLabel ?? confirmLabel) : confirmLabel}
         </Button>
       </div>
     </dialog>

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { HighlightedText } from "@/components/HighlightedText";
-import { useEmailHtml } from "@/hooks/useEmailHtml";
+import { HighlightedText } from "@/components/shared/HighlightedText";
+import { SegmentedControl } from "@/components/shared/SegmentedControl";
+import { useEmailHtml } from "@/hooks/emails";
 import { buildEmailDocument } from "@/lib/emailHtml";
 import { parseEmailBlocks } from "@/lib/emailText";
 
@@ -27,6 +28,9 @@ export function EmailBody({
   const [mode, setMode] = useState<Mode>("original");
   const [allowImages, setAllowImages] = useState(true);
   const [height, setHeight] = useState(240);
+  // Watches the iframe's content height. Replaced whenever the iframe reloads.
+  const observer = useRef<ResizeObserver | null>(null);
+  useEffect(() => () => observer.current?.disconnect(), []);
 
   const blocks = useMemo(() => parseEmailBlocks(text), [text]);
   const original = useMemo(
@@ -44,23 +48,12 @@ export function EmailBody({
     <section aria-label="Message" className="space-y-2">
       {original && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            className="inline-flex gap-1 rounded-lg bg-muted p-1"
-            role="group"
-            aria-label="Message view"
-          >
-            {MODES.map((m) => (
-              <Button
-                key={m.id}
-                size="sm"
-                variant={mode === m.id ? "outline" : "ghost"}
-                aria-pressed={mode === m.id}
-                onClick={() => setMode(m.id)}
-              >
-                {m.label}
-              </Button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Message view"
+            options={MODES}
+            value={mode}
+            onChange={setMode}
+          />
           {showOriginal && original.hasRemoteImages && (
             <Button
               size="xs"
@@ -91,7 +84,9 @@ export function EmailBody({
               const fit = () => setHeight(doc.documentElement.scrollHeight);
               fit();
               // Images that load later change the height.
-              new ResizeObserver(fit).observe(doc.documentElement);
+              observer.current?.disconnect();
+              observer.current = new ResizeObserver(fit);
+              observer.current.observe(doc.documentElement);
             }}
           />
         </div>

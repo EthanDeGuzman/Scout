@@ -1,21 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, ApiError } from "@/api";
-import type { Draft, ReplyTone } from "@/types";
-
-const message = (err: unknown, fallback: string) =>
-  err instanceof ApiError ? err.message : fallback;
+import { api, ApiError, errorMessage } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
+import { RECONNECT_OUTLOOK_MESSAGE } from "@/hooks/sync";
+import type { Draft, ReplyTone } from "@/api/types";
 
 function replaceDraft(queryClient: QueryClient, emailId: string, draft: Draft) {
-  queryClient.setQueryData<Draft[]>(["drafts", emailId], (old = []) =>
+  queryClient.setQueryData<Draft[]>(queryKeys.drafts(emailId), (old = []) =>
     old.map((d) => (d.id === draft.id ? draft : d)),
   );
 }
 
 export function useDrafts(emailId: string) {
   return useQuery({
-    queryKey: ["drafts", emailId],
+    queryKey: queryKeys.drafts(emailId),
     queryFn: () => api.drafts(emailId),
   });
 }
@@ -25,11 +24,11 @@ export function useGenerateDraft(emailId: string) {
   return useMutation({
     mutationFn: (tone: ReplyTone) => api.generateDraft(emailId, tone),
     onSuccess: (draft) =>
-      queryClient.setQueryData<Draft[]>(["drafts", emailId], (old = []) => [
-        draft,
-        ...old,
-      ]),
-    onError: (err) => toast.error(message(err, "Couldn't write a reply")),
+      queryClient.setQueryData<Draft[]>(
+        queryKeys.drafts(emailId),
+        (old = []) => [draft, ...old],
+      ),
+    meta: { errorMessage: "Couldn't write a reply" },
   });
 }
 
@@ -39,7 +38,7 @@ export function useUpdateDraft(emailId: string) {
     mutationFn: ({ id, editedBody }: { id: string; editedBody: string }) =>
       api.updateDraft(id, editedBody),
     onSuccess: (draft) => replaceDraft(queryClient, emailId, draft),
-    onError: (err) => toast.error(message(err, "Couldn't save your edits")),
+    meta: { errorMessage: "Couldn't save your edits" },
   });
 }
 
@@ -51,6 +50,12 @@ export function useSaveToOutlook(emailId: string) {
       replaceDraft(queryClient, emailId, draft);
       toast.success("Saved to your Outlook drafts");
     },
-    onError: (err) => toast.error(message(err, "Couldn't save to Outlook")),
+    // The global handler refreshes `me`; here we only explain what to do.
+    onError: (err) =>
+      toast.error(
+        err instanceof ApiError && err.code === "OUTLOOK_RECONNECT_REQUIRED"
+          ? RECONNECT_OUTLOOK_MESSAGE
+          : errorMessage(err, "Couldn't save to Outlook"),
+      ),
   });
 }

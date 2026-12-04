@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { JobStatusBadge } from "@/components/JobStatusBadge";
-import { formatDate } from "@/format";
-import { JOB_STATUSES } from "@/lib/jobStatus";
-import type { Job, JobStatus } from "@/types";
+import { JobStatusBadge } from "@/components/jobs/JobStatusBadge";
+import { formatDate } from "@/lib/format";
+import { JobStatusOptions } from "@/components/jobs/JobStatusOptions";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import type { JobListItem, JobStatus } from "@/api/types";
 
-export function JobsTable({ jobs }: { jobs: Job[] }) {
+export function JobsTable({ jobs }: { jobs: JobListItem[] }) {
   const [status, setStatus] = useState<JobStatus | "">("");
   const rows = jobs.filter((job) => !status || job.status === status);
 
@@ -13,18 +17,13 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
     <div className="space-y-3">
       <label className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground">Status</span>
-        <select
-          className="h-8 rounded-md border border-input bg-card px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        <NativeSelect
           value={status}
           onChange={(e) => setStatus(e.target.value as JobStatus | "")}
         >
-          <option value="">All statuses</option>
-          {Object.entries(JOB_STATUSES).map(([value, { label }]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+          <NativeSelectOption value="">All statuses</NativeSelectOption>
+          <JobStatusOptions />
+        </NativeSelect>
       </label>
 
       <div className="overflow-x-auto rounded-lg border bg-card">

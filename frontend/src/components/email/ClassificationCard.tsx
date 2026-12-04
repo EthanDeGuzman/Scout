@@ -1,18 +1,8 @@
-import { CategoryBadge } from "@/components/CategoryBadge";
-import type { EmailDetail } from "@/types";
-import { AddToTrackerButton } from "@/components/AddToTrackerButton";
-import { CategorySelect } from "@/components/CategorySelect";
-
-function Field({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={value ? "font-medium" : "text-muted-foreground"}>
-        {value ?? "Not mentioned"}
-      </dd>
-    </div>
-  );
-}
+import { CategoryBadge } from "@/components/email/CategoryBadge";
+import type { EmailDetail } from "@/api/types";
+import { AddToTrackerButton } from "@/components/email/AddToTrackerButton";
+import { CategorySelect } from "@/components/email/CategorySelect";
+import { DetailItem } from "@/components/shared/DetailItem";
 
 export function ClassificationCard({ email }: { email: EmailDetail }) {
   const {
@@ -94,11 +84,11 @@ export function ClassificationCard({ email }: { email: EmailDetail }) {
 
       {extracted && (
         <dl className="mt-4 grid grid-cols-2 gap-x-6 xl:grid-cols-3 gap-y-3">
-          <Field label="Company" value={extracted.company} />
-          <Field label="Role" value={extracted.jobTitle} />
-          <Field label="Location" value={extracted.location} />
-          <Field label="Salary" value={extracted.salary} />
-          <Field label="Recruiter" value={extracted.recruiterName} />
+          <DetailItem label="Company">{extracted.company}</DetailItem>
+          <DetailItem label="Role">{extracted.jobTitle}</DetailItem>
+          <DetailItem label="Location">{extracted.location}</DetailItem>
+          <DetailItem label="Salary">{extracted.salary}</DetailItem>
+          <DetailItem label="Recruiter">{extracted.recruiterName}</DetailItem>
         </dl>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

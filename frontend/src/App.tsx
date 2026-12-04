@@ -1,7 +1,8 @@
 import { lazy } from "react";
 import { Route, Routes } from "react-router";
-import { Layout } from "@/components/Layout";
-import { PagePlaceholder } from "@/components/PagePlaceholder";
+import { AppShell } from "@/components/layout/AppShell";
+import { AuthGate } from "@/components/layout/AuthGate";
+import { PagePlaceholder } from "@/components/shared/PagePlaceholder";
 import { InboxPage } from "@/pages/InboxPage";
 import { EmailPage } from "@/pages/EmailPage";
 
@@ -22,7 +23,13 @@ const SettingsPage = lazy(() =>
 function App() {
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route
+        element={
+          <AuthGate>
+            <AppShell />
+          </AuthGate>
+        }
+      >
         <Route index element={<DashboardPage />} />
         <Route path="inbox" element={<InboxPage />}>
           <Route index element={<PagePlaceholder title="Select an email" />} />

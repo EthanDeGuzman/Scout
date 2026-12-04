@@ -1,13 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "@/api";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useMe } from "@/hooks/account";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import { useDeleteAccount } from "@/hooks/useAccount";
-import { useDashboardSummary } from "@/hooks/useDashboardSummary";
+import { useDeleteAccount } from "@/hooks/account";
+import { useDashboardSummary } from "@/hooks/dashboard";
 
 export function DeleteDataCard() {
-  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
+  const me = useMe();
   const summary = useDashboardSummary();
   const remove = useDeleteAccount();
   const [open, setOpen] = useState(false);
@@ -52,6 +51,7 @@ export function DeleteDataCard() {
         title="Delete all data?"
         description={`This permanently removes ${counts}. This cannot be undone.`}
         confirmLabel="Delete everything"
+        pendingLabel="Deleting…"
         pending={remove.isPending}
         onConfirm={() => remove.mutate()}
         onCancel={() => setOpen(false)}

@@ -1,16 +1,11 @@
-import { JobCard } from "@/components/JobCard";
-import { BOARD_COLUMNS } from "@/lib/jobStatus";
-import type { Job } from "@/types";
+import { JobCard } from "@/components/jobs/JobCard";
+import { StatusDot } from "@/components/shared/StatusDot";
+import { BOARD_COLUMNS } from "@/domain/jobStatus";
+import type { JobListItem } from "@/api/types";
 
-const lastChange = (job: Job) => job.updatedAt ?? job.createdAt;
+const lastChange = (job: JobListItem) => job.updatedAt ?? job.createdAt;
 
-export function JobsBoard({
-  jobs,
-  nextInterviews,
-}: {
-  jobs: Job[];
-  nextInterviews: Map<string, string>;
-}) {
+export function JobsBoard({ jobs }: { jobs: JobListItem[] }) {
   return (
     <div className="overflow-x-auto pb-2">
       <div className="grid min-w-[62rem] grid-cols-5 gap-3">
@@ -25,10 +20,7 @@ export function JobsBoard({
               className="space-y-2 rounded-xl bg-muted/60 p-2"
             >
               <h2 className="flex items-center gap-2 px-1 text-xs font-semibold text-muted-foreground">
-                <span
-                  className={`size-2 rounded-full ${column.dot}`}
-                  aria-hidden
-                />
+                <StatusDot color={column.dot} />
                 {column.title}
                 <span className="ml-auto">{cards.length}</span>
               </h2>
@@ -40,7 +32,6 @@ export function JobsBoard({
                     <li key={job.id}>
                       <JobCard
                         job={job}
-                        nextInterview={nextInterviews.get(job.id)}
                         showStatus={column.statuses.length > 1}
                       />
                     </li>

@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { NewApplicationDialog } from "@/components/NewApplicationDialog";
+import { NewApplicationDialog } from "@/components/jobs/NewApplicationDialog";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useAddToTracker } from "@/hooks/useAddToTracker";
-import type { EmailDetail } from "@/types";
+import { useAddToTracker, useJobs } from "@/hooks/jobs";
+import type { EmailDetail } from "@/api/types";
 
 export function AddToTrackerButton({ email }: { email: EmailDetail }) {
   const add = useAddToTracker();
+  const jobs = useJobs();
   const [formOpen, setFormOpen] = useState(false);
-  const [createdId, setCreatedId] = useState<string | null>(null);
 
   const company = email.extracted?.company ?? "";
   const jobTitle = email.extracted?.jobTitle ?? "";
-  const jobId = add.data?.id ?? createdId;
+  // The tracker is the source of truth, so the link survives a reload.
+  // `add.data` covers the moment before the list refetches after a one-click add.
+  const linked = jobs.data?.data.find((j) => j.sourceEmailId === email.id);
+  const jobId = linked?.id ?? add.data?.id;
 
   if (jobId) {
     return (
@@ -28,7 +31,10 @@ export function AddToTrackerButton({ email }: { email: EmailDetail }) {
   // Both found: one click. Otherwise ask the user to fill in the gaps.
   if (company && jobTitle) {
     return (
-      <Button onClick={() => add.mutate(email)} disabled={add.isPending}>
+      <Button
+        onClick={() => add.mutate(email)}
+        disabled={add.isPending || jobs.isPending}
+      >
         {add.isPending ? "Adding…" : "Add to job tracker"}
       </Button>
     );
@@ -36,7 +42,9 @@ export function AddToTrackerButton({ email }: { email: EmailDetail }) {
 
   return (
     <>
-      <Button onClick={() => setFormOpen(true)}>Add to job tracker…</Button>
+      <Button onClick={() => setFormOpen(true)} disabled={jobs.isPending}>
+        Add to job tracker…
+      </Button>
       <NewApplicationDialog
         open={formOpen}
         onClose={() => setFormOpen(false)}
@@ -46,7 +54,6 @@ export function AddToTrackerButton({ email }: { email: EmailDetail }) {
           location: email.extracted?.location ?? "",
         }}
         sourceEmailId={email.id}
-        onCreated={(job) => setCreatedId(job.id)}
       />
     </>
   );

@@ -2,7 +2,7 @@
 
 Scout is a personal email assistant. It syncs an Outlook inbox, classifies emails with a local LLM, tracks job applications, and drafts replies.
 
-> Status: built: foundation, emails, classification and its evaluation, the job tracker (CRUD, status changes with history, interview and note events, create-from-email), the dashboard, the career profile, reply drafting, Outlook login and sync, and saving drafts to Outlook. The frontend has the Inbox, Jobs, Dashboard and Settings screens. Polish and CI are still to do.
+> Status: the MVP is built. The backend covers foundation, emails, classification and its evaluation, the job tracker, the dashboard, the career profile, reply drafting, Outlook login and sync, and saving drafts to Outlook. The frontend has the Inbox, Jobs, Dashboard and Settings screens, with tests and CI. What is left is polish and documentation: see the README.
 
 ## 1. Overview
 
@@ -109,6 +109,59 @@ Schema changes are migrations written as raw SQL (`npm run migration:run`). Ever
 | `career_profiles` | Name, title, years of experience, summary, skills, preferred titles and locations, preferred tone. One per user (`user_id` is unique) |
 | `sync_state` | Per user and folder: delta link, last synced time, status (`SUCCESS`, `FAILED`, `RUNNING`), last error message and error code |
 
+### Data model
+
+```mermaid
+erDiagram
+    users ||--o| microsoft_accounts : "connects"
+    users ||--o| career_profiles : "has"
+    users ||--o{ sync_state : "syncs"
+    users ||--o{ emails : "owns"
+    users ||--o{ reply_drafts : "owns"
+    users ||--o{ job_applications : "tracks"
+    emails ||--o{ email_classifications : "classified as"
+    emails ||--o{ reply_drafts : "answered by"
+    emails |o--o{ job_applications : "source of"
+    job_applications ||--o{ application_events : "has"
+
+    emails {
+        uuid id PK
+        text graph_message_id "unique per user"
+        text processing_status "PENDING, PROCESSING, CLASSIFIED, FAILED"
+        timestamptz received_at
+    }
+    email_classifications {
+        uuid id PK
+        text category
+        numeric confidence
+        boolean needs_review
+        jsonb extracted
+        text prompt_version
+    }
+    reply_drafts {
+        uuid id PK
+        text tone
+        text generated_body
+        text edited_body
+        text status
+        text outlook_draft_id
+    }
+    job_applications {
+        uuid id PK
+        text company_name
+        text job_title
+        text status
+        uuid source_email_id FK "ON DELETE SET NULL"
+    }
+    application_events {
+        uuid id PK
+        text event_type "STATUS_CHANGE, INTERVIEW, NOTE"
+        timestamptz event_date
+    }
+```
+
+Every table except `session` belongs to a user through `user_id`, and deleting the user cascades to all of them. The diagram shows only the columns that explain the relationships. The `session` table belongs to `connect-pg-simple` and has no foreign keys.
+
 Indexes:
 
 - `emails (user_id, received_at DESC)`, `emails (user_id, processing_status)`
@@ -202,7 +255,7 @@ Everything runs inside the Nest process.
 - On startup, emails stuck in `PROCESSING` are reset to `PENDING`.
 - `app.enableShutdownHooks()` lets Nest stop intervals and close the database connection on `Ctrl+C`.
 
-Sync and classification communicate through events, so the two modules do not call each other directly. If this becomes slow or multi-user, the next step is BullMQ and Redis with a separate worker.
+Sync and classification communicate through events, so the two modules do not call each other directly. The work runs in the API process, so a restart loses whatever was in flight, and nothing is retried across restarts (emails stay `PENDING` and the next batch picks them up). If this becomes slow or multi-user, the next step is a durable job queue (BullMQ and Redis) with a separate worker.
 
 ## 9. Security
 
@@ -230,9 +283,11 @@ scout/
 |-- docker/init-test-db.sql
 |-- docs/
 |   |-- ARCHITECTURE.md
+|   |-- API_GUIDE.md          curl examples
 |   |-- AI_EVALUATION.md      eval results
 |   |-- LABELLING_GUIDE.md    rules for labelling eval emails
 |   |-- decisions/            short decision records
+|   |-- screenshots/          demo-mode screenshots used in the README
 |-- backend/
 |   |-- eval/                 labelled datasets, eval runner, scoring, run comparison and the reply check
 |   |-- test/
@@ -309,7 +364,7 @@ A single-page React app in `frontend/`. It calls the API through the Vite proxy,
 - **Email display:** the database holds only plain text (Graph is asked for text, so there is no HTML to show). `GET /emails/:id/html` fetches the original HTML from Graph when an email is opened and returns `{ html: null }` in demo mode, when Outlook is not connected, for plain-text mail and for messages deleted in Outlook. The HTML is never stored, so classification and its evaluation are unchanged. DOMPurify sanitises it (`src/lib/emailHtml.ts`) and it renders in a sandboxed `<iframe>` (no scripts, a content policy, links open in a new tab; see `docs/decisions/0009-email-html-sanitizer.md`) on a white page, because emails are designed for a light background. A toggle switches to a cleaned plain-text view, which follows the theme and highlights extracted values. Remote images load by default and a button hides them.
 - **Conventions:** imports always use the `@/` alias, Prettier formats the code, and oxlint enforces both.
 - **Shortcuts:** `Cmd/Ctrl+K` opens the command palette. In the Inbox, `j` and `k` move between emails, `/` focuses search and `Esc` closes the open email. They are ignored while typing or when a dialog is open.
-- **Layout:** built for laptop widths and up. Below 1024px the sidebar shrinks to icons (each link keeps an accessible name and a tooltip). Phones are not supported.
+- **Layout:** built for laptops and desktops, checked from 800px to 1280px wide with no horizontal page scrolling. Below 1024px the sidebar shrinks to icons (each link keeps an accessible name and a tooltip). Phones and tablets are not supported.
 - **Loading and errors:** the Dashboard, Jobs and Settings pages load on first visit (`React.lazy`). An error boundary around each page shows a reload message instead of a blank screen. Every list and detail view has loading, empty and error states. The tab title names the page.
 - **Ollama status:** `GET /health` also reports `ai` (`up`, `down` or `model_missing`) by asking Ollama for its installed models (`/api/tags`, 2 second timeout). Only the database can make it return 503. The sidebar polls it every 30 seconds and shows "Ollama ready" or a warning.
 - **Tests:** Vitest with React Testing Library and jsdom (`npm test`). They cover the API client and the query client's global error handling, sync completion, the email text and HTML helpers, the New application and career profile forms, reply drafting (including the discard confirmation), the Add to tracker button, the Inbox page's URL state and the Inbox shortcuts. Tests mock `api` methods, so no server runs. Test files sit next to the code they test, and shared helpers are in `src/test/`.

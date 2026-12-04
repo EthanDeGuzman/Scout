@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { Route, Routes, useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useInboxShortcuts } from "@/hooks/useInboxShortcuts";
 import { renderWithProviders } from "@/test/render";
 
@@ -11,11 +11,25 @@ const searchRef = createRef<HTMLInputElement>();
 
 function Harness() {
   useInboxShortcuts(IDS, searchRef);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   return (
     <>
       <input ref={searchRef} aria-label="Search" />
       <p data-testid="path">{pathname}</p>
+      <p data-testid="search">{search}</p>
+      {/* The sidebar's Inbox link is also "the current page", and comes first in the document. */}
+      <a href="/inbox" aria-current="page" data-testid="sidebar-link">
+        Inbox
+      </a>
+      <ul>
+        {IDS.map((id) => (
+          <li key={id}>
+            <a href={`/inbox/${id}`} data-email-id={id}>
+              {id}
+            </a>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -32,6 +46,7 @@ function setup(route: string) {
 }
 
 const path = () => screen.getByTestId("path").textContent;
+const search = () => screen.getByTestId("search").textContent;
 
 describe("useInboxShortcuts", () => {
   it("j opens the first email, then the next", async () => {
@@ -81,5 +96,34 @@ describe("useInboxShortcuts", () => {
     await user.keyboard("jk");
     expect(path()).toBe("/inbox");
     expect(screen.getByLabelText("Search")).toHaveValue("jk");
+  });
+
+  it("keeps the search, filter and page while moving between emails", async () => {
+    const user = setup("/inbox/a?q=acme&filter=action&page=2");
+
+    await user.keyboard("j");
+    expect(path()).toBe("/inbox/b");
+    expect(search()).toBe("?q=acme&filter=action&page=2");
+    await user.keyboard("k");
+    expect(path()).toBe("/inbox/a");
+    expect(search()).toBe("?q=acme&filter=action&page=2");
+    await user.keyboard("{Escape}");
+    expect(path()).toBe("/inbox");
+    expect(search()).toBe("?q=acme&filter=action&page=2");
+  });
+
+  it("scrolls the selected email into view, not the sidebar link", async () => {
+    const scrolled: string[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+    ) {
+      scrolled.push((this as HTMLElement).dataset.emailId ?? "other");
+    });
+    const user = setup("/inbox");
+
+    await user.keyboard("j");
+    await user.keyboard("j");
+
+    expect(scrolled).toEqual(["a", "b"]);
   });
 });

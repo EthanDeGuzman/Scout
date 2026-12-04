@@ -288,6 +288,7 @@ scout/
 |   |-- LABELLING_GUIDE.md    rules for labelling eval emails
 |   |-- decisions/            short decision records
 |   |-- screenshots/          demo-mode screenshots used in the README
+|   |-- design/               original design mockups (pre-build, not the current UI)
 |-- backend/
 |   |-- eval/                 labelled datasets, eval runner, scoring, run comparison and the reply check
 |   |-- test/
